@@ -1,0 +1,71 @@
+package br.com.bymed.logistica.movement;
+
+import jakarta.persistence.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+import com.fasterxml.jackson.databind.JsonNode;
+import java.time.LocalDateTime;
+
+@Entity
+@Table(name = "movimentacoes")
+public class Movement {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    public Long id;
+
+    @Column(length = 50)
+    public String tipo;
+
+    @Column(length = 50)
+    public String classe;
+
+    @Column(length = 100)
+    public String origem;
+
+    @Column(length = 150)
+    public String barcode;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "pedidos_json", columnDefinition = "jsonb")
+    public JsonNode pedidosJson;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "itens_json", columnDefinition = "jsonb")
+    public JsonNode itensJson;
+
+    @Column(name = "setor_destino", length = 150)
+    public String setorDestino;
+
+    @Column(length = 200)
+    public String solicitante;
+
+    @Column(length = 500)
+    public String motivo;
+
+    @Column(name = "pedido_numero", length = 100)
+    public String pedidoNumero;
+
+    @Column(name = "referencia_id")
+    public Long referenciaId;
+
+    @Column(nullable = false)
+    public Boolean estornada = false;
+
+    @Column(name = "movimentacao_origem_id")
+    public Long movimentacaoOrigemId;
+
+    @Column(name = "user_id")
+    public Long userId;
+
+    @Column(name = "created_at", nullable = false)
+    public LocalDateTime createdAt;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "detalhes", columnDefinition = "jsonb")
+    public JsonNode detalhes;
+
+    @PrePersist
+    protected void prePersist() {
+        if (createdAt == null) createdAt = LocalDateTime.now();
+    }
+}
