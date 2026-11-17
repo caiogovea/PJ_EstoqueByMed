@@ -30,16 +30,16 @@ public class Product {
     @Column(name = "montagem_json", columnDefinition = "jsonb")
     public JsonNode montagemJson;
 
-    @Column(name = "sku_ecommerce", length = 100)
+    @Column(name = "sku_ecommerce", length = 150)
     public String skuEcommerce;
 
-    @Column(name = "codigo_estoque", length = 100)
+    @Column(name = "codigo_estoque", length = 150)
     public String codigoEstoque;
 
     @Column(nullable = false)
     public Boolean ativo = true;
 
-    @Column(name = "created_at", nullable = false)
+    @Column(name = "created_at")
     public LocalDateTime createdAt;
 
     @Column(name = "created_by", length = 100)
@@ -48,5 +48,7 @@ public class Product {
     @PrePersist
     protected void prePersist() {
         if (createdAt == null) createdAt = LocalDateTime.now();
+        if (ativo == null) ativo = true;
+        if (composto == null) composto = false;
     }
 }

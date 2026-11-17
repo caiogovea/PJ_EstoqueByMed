@@ -24,19 +24,19 @@ public class TransferLot {
     @Column(name = "produtos_json", columnDefinition = "jsonb")
     public JsonNode produtosJson;
 
-    @Column(name = "setor_destino", length = 150)
+    @Column(name = "setor_destino", length = 160)
     public String setorDestino;
 
-    @Column(length = 200)
+    @Column(length = 160)
     public String solicitante;
 
-    @Column(length = 500)
+    @Column(length = 1000)
     public String observacao;
 
     @Column(length = 50)
     public String status;
 
-    @Column(name = "created_at", nullable = false)
+    @Column(name = "created_at")
     public LocalDateTime createdAt;
 
     @Column(name = "created_by")

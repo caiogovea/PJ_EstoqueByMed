@@ -1,5 +1,6 @@
 package br.com.bymed.logistica.entry;
 
+import br.com.bymed.logistica.item.Item;
 import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -12,17 +13,18 @@ public class NFEntry {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     public Long id;
 
-    @Column(name = "item_id", nullable = false)
-    public Long itemId;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "item_id", nullable = false)
+    public Item item;
 
     @Column(name = "codigo_interno", length = 100)
     public String codigoInterno;
 
     @Column(name = "numero_nf", length = 100)
-    public String numeroNF;
+    public String numeroNf;
 
     @Column(name = "chave_nf", length = 100)
-    public String chaveNF;
+    public String chaveNf;
 
     @Column(nullable = false, precision = 15, scale = 3)
     public BigDecimal quantidade;
@@ -36,7 +38,7 @@ public class NFEntry {
     @Column(name = "user_id")
     public Long userId;
 
-    @Column(name = "created_at", nullable = false)
+    @Column(name = "created_at")
     public LocalDateTime createdAt;
 
     @Column(nullable = false)
@@ -45,5 +47,6 @@ public class NFEntry {
     @PrePersist
     protected void prePersist() {
         if (createdAt == null) createdAt = LocalDateTime.now();
+        if (estornada == null) estornada = false;
     }
 }

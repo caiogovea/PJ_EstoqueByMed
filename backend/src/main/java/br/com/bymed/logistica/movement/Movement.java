@@ -13,10 +13,10 @@ public class Movement {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     public Long id;
 
-    @Column(length = 50)
+    @Column(length = 60)
     public String tipo;
 
-    @Column(length = 50)
+    @Column(length = 60)
     public String classe;
 
     @Column(length = 100)
@@ -33,13 +33,13 @@ public class Movement {
     @Column(name = "itens_json", columnDefinition = "jsonb")
     public JsonNode itensJson;
 
-    @Column(name = "setor_destino", length = 150)
+    @Column(name = "setor_destino", length = 160)
     public String setorDestino;
 
-    @Column(length = 200)
+    @Column(length = 160)
     public String solicitante;
 
-    @Column(length = 500)
+    @Column(length = 1000)
     public String motivo;
 
     @Column(name = "pedido_numero", length = 100)
@@ -57,7 +57,7 @@ public class Movement {
     @Column(name = "user_id")
     public Long userId;
 
-    @Column(name = "created_at", nullable = false)
+    @Column(name = "created_at")
     public LocalDateTime createdAt;
 
     @JdbcTypeCode(SqlTypes.JSON)
@@ -67,5 +67,6 @@ public class Movement {
     @PrePersist
     protected void prePersist() {
         if (createdAt == null) createdAt = LocalDateTime.now();
+        if (estornada == null) estornada = false;
     }
 }

@@ -31,7 +31,7 @@ public class SaleLot {
     @Column(length = 50)
     public String status;
 
-    @Column(name = "created_at", nullable = false)
+    @Column(name = "created_at")
     public LocalDateTime createdAt;
 
     @Column(name = "created_by")

@@ -19,13 +19,13 @@ public class ReshipmentLot {
     @Column(name = "pedido_numero", length = 100)
     public String pedidoNumero;
 
-    @Column(length = 500)
+    @Column(length = 1000)
     public String motivo;
 
     @Column(name = "destinatario_nome", length = 200)
     public String destinatarioNome;
 
-    @Column(name = "destinatario_endereco", length = 500)
+    @Column(name = "destinatario_endereco", length = 1000)
     public String destinatarioEndereco;
 
     @JdbcTypeCode(SqlTypes.JSON)
@@ -39,7 +39,7 @@ public class ReshipmentLot {
     @Column(length = 50)
     public String status;
 
-    @Column(name = "created_at", nullable = false)
+    @Column(name = "created_at")
     public LocalDateTime createdAt;
 
     @Column(name = "created_by")
