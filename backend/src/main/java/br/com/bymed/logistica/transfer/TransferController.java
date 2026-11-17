@@ -1,0 +1,46 @@
+package br.com.bymed.logistica.transfer;
+
+import br.com.bymed.logistica.transfer.dto.TransferCreateRequest;
+
+import jakarta.validation.Valid;
+
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+import java.util.Map;
+
+@RestController
+@RequestMapping("/api/v1/transfers")
+public class TransferController {
+
+    private final TransferService service;
+
+    public TransferController(TransferService service) {
+        this.service = service;
+    }
+
+    @GetMapping
+    public List<?> listar() {
+        return service.listar();
+    }
+
+    @GetMapping("/{barcode}")
+    public Object buscar(@PathVariable String barcode) {
+        return service.buscar(barcode);
+    }
+
+    @PostMapping
+    @PreAuthorize("hasAnyRole('ADMINISTRADOR', 'ADMINISTRATIVO')")
+    public Map<String, Object> criar(
+            @Valid @RequestBody TransferCreateRequest request) {
+        return service.criar(request);
+    }
+
+    @PostMapping("/{barcode}/confirm")
+    @PreAuthorize("hasAnyRole('ADMINISTRADOR', 'ADMINISTRATIVO', 'OPERACIONAL')")
+    public Map<String, Object> confirmar(
+            @PathVariable String barcode) {
+        return service.confirmar(barcode);
+    }
+}
