@@ -1,4 +1,4 @@
-package com.estoquebymed.demo;
+package br.com.bymed.logistica;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -9,5 +9,4 @@ class DemoApplicationTests {
 	@Test
 	void contextLoads() {
 	}
-
 }
