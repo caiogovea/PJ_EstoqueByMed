@@ -27,7 +27,7 @@ public class RuleHistory {
     @Column(name = "user_id")
     public Long userId;
 
-    @Column(name = "created_at", nullable = false)
+    @Column(name = "created_at")
     public LocalDateTime createdAt;
 
     @PrePersist

@@ -13,7 +13,7 @@ public class AuditLog {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     public Long id;
 
-    @Column(name = "timestamp", nullable = false)
+    @Column(name = "timestamp")
     public LocalDateTime timestamp;
 
     @Column(name = "user_id")

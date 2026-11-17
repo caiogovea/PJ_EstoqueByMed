@@ -29,6 +29,12 @@ public class Rule {
     @Column(name = "vigente_desde")
     public LocalDateTime vigenteDesde;
 
-    @Column(length = 500)
+    @Column(length = 1000)
     public String descricao;
+
+    @PrePersist
+    protected void prePersist() {
+        if (vigenteDesde == null) vigenteDesde = LocalDateTime.now();
+        if (ativa == null) ativa = true;
+    }
 }

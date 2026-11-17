@@ -6,6 +6,5 @@ import java.util.Optional;
 
 public interface ReshipmentLotRepository extends JpaRepository<ReshipmentLot, Long> {
     Optional<ReshipmentLot> findByBarcode(String barcode);
-    List<ReshipmentLot> findByStatus(String status);
-    List<ReshipmentLot> findByPedidoNumero(String pedidoNumero);
+    List<ReshipmentLot> findByStatusOrderByCreatedAtDesc(String status);
 }

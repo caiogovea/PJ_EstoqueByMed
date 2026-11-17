@@ -6,5 +6,5 @@ import java.util.Optional;
 
 public interface TransferLotRepository extends JpaRepository<TransferLot, Long> {
     Optional<TransferLot> findByBarcode(String barcode);
-    List<TransferLot> findByStatus(String status);
+    List<TransferLot> findByStatusOrderByCreatedAtDesc(String status);
 }

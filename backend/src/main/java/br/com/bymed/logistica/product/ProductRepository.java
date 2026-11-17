@@ -6,7 +6,7 @@ import java.util.Optional;
 
 public interface ProductRepository extends JpaRepository<Product, Long> {
     List<Product> findByAtivoTrue();
+    List<Product> findByNomeContainingIgnoreCaseAndAtivoTrue(String nome);
     Optional<Product> findBySkuEcommerce(String skuEcommerce);
     Optional<Product> findByCodigoEstoque(String codigoEstoque);
-    boolean existsBySkuEcommerce(String skuEcommerce);
 }

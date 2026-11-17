@@ -27,10 +27,10 @@ public class Inventory {
     @Column(name = "usuario_nome", length = 160)
     public String usuarioNome;
 
-    @Column(name = "created_at", nullable = false)
+    @Column(name = "created_at")
     public LocalDateTime createdAt;
 
-    @Column(length = 50, nullable = false)
+    @Column(length = 50)
     public String status = "PENDENTE";
 
     @Column(name = "aprovado_por")
@@ -42,11 +42,12 @@ public class Inventory {
     @Column(name = "aprovado_at")
     public LocalDateTime aprovadoAt;
 
-    @Column(name = "rejeitado_motivo", length = 1000)
+    @Column(name = "rejeitado_motivo", length = 2000)
     public String rejeitadoMotivo;
 
     @PrePersist
     protected void prePersist() {
         if (createdAt == null) createdAt = LocalDateTime.now();
+        if (status == null) status = "PENDENTE";
     }
 }

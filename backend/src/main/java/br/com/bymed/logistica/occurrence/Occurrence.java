@@ -50,7 +50,7 @@ public class Occurrence {
     @Column(name = "user_id")
     public Long userId;
 
-    @Column(name = "created_at", nullable = false)
+    @Column(name = "created_at")
     public LocalDateTime createdAt;
 
     @Column(name = "updated_at")
@@ -61,8 +61,10 @@ public class Occurrence {
 
     @PrePersist
     protected void prePersist() {
-        if (createdAt == null) createdAt = LocalDateTime.now();
-        updatedAt = LocalDateTime.now();
+        LocalDateTime agora = LocalDateTime.now();
+        if (createdAt == null) createdAt = agora;
+        if (updatedAt == null) updatedAt = agora;
+        if (precisaDevolucao == null) precisaDevolucao = false;
     }
 
     @PreUpdate
