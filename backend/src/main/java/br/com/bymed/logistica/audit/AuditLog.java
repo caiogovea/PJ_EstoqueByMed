@@ -1,9 +1,9 @@
 package br.com.bymed.logistica.audit;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.persistence.*;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
-import com.fasterxml.jackson.databind.JsonNode;
 import java.time.LocalDateTime;
 
 @Entity
@@ -19,13 +19,8 @@ public class AuditLog {
     @Column(name = "user_id")
     public Long userId;
 
-    @Column(length = 160)
     public String usuario;
-
-    @Column(length = 50)
     public String role;
-
-    @Column(length = 100)
     public String acao;
 
     @JdbcTypeCode(SqlTypes.JSON)
@@ -33,7 +28,7 @@ public class AuditLog {
     public JsonNode detalhe;
 
     @PrePersist
-    protected void prePersist() {
+    public void prePersist() {
         if (timestamp == null) timestamp = LocalDateTime.now();
     }
 }

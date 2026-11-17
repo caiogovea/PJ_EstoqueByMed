@@ -11,37 +11,31 @@ public class Occurrence {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     public Long id;
 
-    @Column(name = "link_ticket", length = 2048)
+    @Column(name = "link_ticket")
     public String linkTicket;
 
-    @Column(name = "pedido_numero", length = 100)
+    @Column(name = "pedido_numero")
     public String pedidoNumero;
 
-    @Column(length = 200)
     public String produto;
-
-    @Column(length = 100)
     public String tipo;
-
-    @Column(length = 2000)
     public String descricao;
 
     @Column(name = "precisa_devolucao")
     public Boolean precisaDevolucao = false;
 
-    @Column(name = "rastreio_devolucao", length = 150)
+    @Column(name = "rastreio_devolucao")
     public String rastreioDevolucao;
 
-    @Column(name = "custo_devolucao", precision = 15, scale = 2)
+    @Column(name = "custo_devolucao")
     public BigDecimal custoDevolucao;
 
-    @Column(name = "codigo_reenvio", length = 150)
+    @Column(name = "codigo_reenvio")
     public String codigoReenvio;
 
-    @Column(name = "custo_reenvio", precision = 15, scale = 2)
+    @Column(name = "custo_reenvio")
     public BigDecimal custoReenvio;
 
-    @Column(length = 50)
     public String status;
 
     @Column(name = "sla_dias")
@@ -60,15 +54,15 @@ public class Occurrence {
     public LocalDateTime concluidaAt;
 
     @PrePersist
-    protected void prePersist() {
-        LocalDateTime agora = LocalDateTime.now();
-        if (createdAt == null) createdAt = agora;
-        if (updatedAt == null) updatedAt = agora;
+    public void prePersist() {
+        if (createdAt == null) createdAt = LocalDateTime.now();
+        if (updatedAt == null) updatedAt = createdAt;
+        if (status == null) status = "ABERTA";
         if (precisaDevolucao == null) precisaDevolucao = false;
     }
 
     @PreUpdate
-    protected void preUpdate() {
+    public void preUpdate() {
         updatedAt = LocalDateTime.now();
     }
 }

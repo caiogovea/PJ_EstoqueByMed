@@ -1,9 +1,9 @@
 package br.com.bymed.logistica.inventory;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.persistence.*;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
-import com.fasterxml.jackson.databind.JsonNode;
 import java.time.LocalDateTime;
 
 @Entity
@@ -24,29 +24,28 @@ public class Inventory {
     @Column(name = "user_id")
     public Long userId;
 
-    @Column(name = "usuario_nome", length = 160)
+    @Column(name = "usuario_nome")
     public String usuarioNome;
 
     @Column(name = "created_at")
     public LocalDateTime createdAt;
 
-    @Column(length = 50)
     public String status = "PENDENTE";
 
     @Column(name = "aprovado_por")
     public Long aprovadoPor;
 
-    @Column(name = "aprovado_por_nome", length = 160)
+    @Column(name = "aprovado_por_nome")
     public String aprovadoPorNome;
 
     @Column(name = "aprovado_at")
     public LocalDateTime aprovadoAt;
 
-    @Column(name = "rejeitado_motivo", length = 2000)
+    @Column(name = "rejeitado_motivo")
     public String rejeitadoMotivo;
 
     @PrePersist
-    protected void prePersist() {
+    public void prePersist() {
         if (createdAt == null) createdAt = LocalDateTime.now();
         if (status == null) status = "PENDENTE";
     }
