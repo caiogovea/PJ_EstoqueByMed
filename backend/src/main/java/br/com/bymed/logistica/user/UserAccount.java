@@ -60,6 +60,10 @@ public class UserAccount {
         return email;
     }
 
+    public String getSenhaHash() {
+        return senhaHash;
+    }
+
     public String getFotoUrl() {
         return fotoUrl;
     }
