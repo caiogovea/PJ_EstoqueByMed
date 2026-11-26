@@ -579,6 +579,9 @@ public class SaleLotService {
         List<ObjectNode> itensFinais = new ArrayList<>(base);
         itensFinais.addAll(montagemDepois);
 
+        // Consolida IDs repetidos para validar e baixar a quantidade total.
+        itensFinais = consolidarLinhas(itensFinais);
+
         // Valida tudo antes de iniciar as baixas.
         validarReservaEEstoque(itensFinais);
 
