@@ -37,4 +37,8 @@ public interface ItemRepository extends JpaRepository<Item, Long> {
         )
         """)
     List<Item> pesquisar(@Param("termo") String termo);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT i FROM Item i WHERE i.id = :id")
+    Optional<Item> findByIdForUpdate(@Param("id") Long id);
 }

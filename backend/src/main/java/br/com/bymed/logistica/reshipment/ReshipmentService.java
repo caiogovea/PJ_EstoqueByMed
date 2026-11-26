@@ -168,6 +168,8 @@ public class ReshipmentService {
                     "Nenhum item de estoque válido para debitar.");
         }
 
+        bloquearItens(consolidadas);
+
         validarDisponibilidade(consolidadas);
 
         // Reserva de estoque. Nenhuma baixa física nesta etapa.
@@ -230,7 +232,8 @@ public class ReshipmentService {
                     "Informe o código de barras.");
         }
 
-        ReshipmentLot lote = buscar(barcode.trim());
+        ReshipmentLot lote = lotRepository.findByBarcodeForUpdate(barcode.trim())
+                .orElseThrow(() -> new EntityNotFoundException("Reenvio não encontrado."));
 
         if ("bipado".equalsIgnoreCase(lote.status)) {
             return Map.of(
@@ -244,6 +247,7 @@ public class ReshipmentService {
         }
 
         List<ObjectNode> linhas = lerLinhas(lote.itensJson);
+        bloquearItens(linhas);
 
         // Confere todas as reservas antes de efetuar as baixas.
         for (ObjectNode linha : linhas) {
@@ -421,6 +425,20 @@ public class ReshipmentService {
                                 + ". Disponível: " + item.getEstoqueDisponivel()
                                 + ". Solicitado: " + qtd);
             }
+        }
+    }
+
+    private void bloquearItens(List<ObjectNode> linhas) {
+        if (linhas == null || linhas.isEmpty()) return;
+
+        SortedSet<Long> ids = new TreeSet<>();
+        for (ObjectNode linha : linhas) {
+            long id = linha.path("item_id").asLong();
+            if (id > 0) ids.add(id);
+        }
+
+        if (!ids.isEmpty()) {
+            itemRepository.findAllByIdForUpdate(ids);
         }
     }
 

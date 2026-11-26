@@ -40,7 +40,10 @@ public class InventoryService {
 
     @Transactional
     public Inventory aprovar(Long id, String nomeAprovador) {
-        Inventory inventory = buscar(id);
+        Inventory inventory = repository.findByIdForUpdate(id)
+            .orElseThrow(() -> new ResponseStatusException(
+                HttpStatus.NOT_FOUND, "Inventário não encontrado."
+            ));
         validarPendente(inventory);
 
         inventory.status = "APROVADO";
@@ -52,7 +55,10 @@ public class InventoryService {
 
     @Transactional
     public Inventory rejeitar(Long id, String motivo) {
-        Inventory inventory = buscar(id);
+        Inventory inventory = repository.findByIdForUpdate(id)
+            .orElseThrow(() -> new ResponseStatusException(
+                HttpStatus.NOT_FOUND, "Inventário não encontrado."
+            ));
         validarPendente(inventory);
 
         if (motivo == null || motivo.isBlank()) {

@@ -58,7 +58,7 @@ public class NFEntryService {
 
     @Transactional
     public NFEntryResponse registrar(NFEntryRequest request) {
-        Item item = itemRepository.findById(request.itemId())
+        Item item = itemRepository.findByIdForUpdate(request.itemId())
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Item não encontrado."
                 ));

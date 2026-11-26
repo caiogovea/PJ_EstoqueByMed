@@ -166,6 +166,8 @@ public class TransferService {
             );
         }
 
+        bloquearItens(consolidadas);
+
         validarDisponibilidade(consolidadas);
 
         // Reserva: não altera o estoque físico.
@@ -209,7 +211,10 @@ public class TransferService {
     @Transactional
     public Map<String, Object> confirmar(String barcode) {
 
-        TransferLot lote = buscar(barcode);
+        TransferLot lote = lotRepository.findByBarcodeForUpdate(barcode)
+            .orElseThrow(() ->
+                new EntityNotFoundException("Transferência não encontrada.")
+            );
 
         if ("bipado".equalsIgnoreCase(lote.status)) {
             return Map.of(
@@ -224,6 +229,7 @@ public class TransferService {
         }
 
         List<ObjectNode> linhas = lerLinhas(lote.itensJson);
+        bloquearItens(linhas);
 
         // Validar todas as reservas antes de alterar qualquer item.
         for (ObjectNode linha : linhas) {
@@ -432,6 +438,20 @@ public class TransferService {
                     + ". Solicitado: " + solicitado
                 );
             }
+        }
+    }
+
+    private void bloquearItens(List<ObjectNode> linhas) {
+        if (linhas == null || linhas.isEmpty()) return;
+
+        SortedSet<Long> ids = new TreeSet<>();
+        for (ObjectNode linha : linhas) {
+            long id = linha.path("item_id").asLong();
+            if (id > 0) ids.add(id);
+        }
+
+        if (!ids.isEmpty()) {
+            itemRepository.findAllByIdForUpdate(ids);
         }
     }
 
