@@ -17,6 +17,8 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import jakarta.persistence.EntityNotFoundException;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -32,6 +34,9 @@ public class SaleLotService {
     private final ProductRepository productRepository;
     private final MovementRepository movementRepository;
     private final ObjectMapper mapper;
+
+    @PersistenceContext
+    private EntityManager entityManager;
 
     public SaleLotService(
         SaleLotRepository saleLotRepository,
@@ -66,6 +71,11 @@ public class SaleLotService {
         if (request.rows() == null || request.rows().isEmpty()) {
             throw new IllegalArgumentException("Arquivo sem linhas válidas.");
         }
+
+        // Serializa importações para evitar pedidos duplicados simultâneos.
+        entityManager.createNativeQuery(
+            "SELECT pg_advisory_xact_lock(782341, 1)"
+        ).getSingleResult();
 
         Map<String, Object> resultado = new LinkedHashMap<>();
         Map<String, List<JsonNode>> pedidos = new LinkedHashMap<>();
@@ -251,6 +261,11 @@ public class SaleLotService {
             linhasEstoque.values()
         );
 
+        // Bloqueia todos os itens em ordem determinística antes de validar.
+        bloquearItens(linhasFinais.stream()
+            .map(linha -> linha.path("item_id").asLong())
+            .toList());
+
         // Validação integral antes de reservar qualquer quantidade.
         for (ObjectNode linha : linhasFinais) {
 
@@ -413,7 +428,7 @@ public class SaleLotService {
         JsonNode montagemAjustada
     ) {
 
-        SaleLot lote = saleLotRepository.findByBarcode(barcode)
+        SaleLot lote = saleLotRepository.findByBarcodeForUpdate(barcode)
             .orElseThrow(() ->
                 new EntityNotFoundException(
                     "Código de barras não encontrado."
@@ -431,6 +446,33 @@ public class SaleLotService {
         if ("cancelado".equalsIgnoreCase(lote.status)) {
             throw new IllegalArgumentException("Lote cancelado.");
         }
+
+        // Bloqueia os itens já reservados e os itens da montagem solicitada.
+        Set<Long> idsParaBloquear = new TreeSet<>();
+
+        if (lote.itensJson != null && lote.itensJson.isArray()) {
+            for (JsonNode linha : lote.itensJson) {
+                if (linha.hasNonNull("item_id")) {
+                    idsParaBloquear.add(linha.path("item_id").asLong());
+                }
+            }
+        }
+
+        if (montagemAjustada != null && montagemAjustada.isArray()) {
+            for (JsonNode linha : montagemAjustada) {
+                if (linha.hasNonNull("item_id")) {
+                    idsParaBloquear.add(linha.path("item_id").asLong());
+                } else {
+                    String codigo = text(linha, "codigo", "codigo_interno");
+                    if (!codigo.isBlank()) {
+                        itemRepository.findByCodigoInterno(codigo)
+                            .ifPresent(item -> idsParaBloquear.add(item.id));
+                    }
+                }
+            }
+        }
+
+        bloquearItens(idsParaBloquear);
 
         List<ObjectNode> base = new ArrayList<>();
         List<ObjectNode> montagemAntes = new ArrayList<>();
@@ -703,6 +745,15 @@ public class SaleLotService {
         linha.put("tipo", tipo);
 
         return linha;
+    }
+
+    private void bloquearItens(Collection<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return;
+        }
+
+        // A consulta ordena os IDs para reduzir a possibilidade de deadlock.
+        itemRepository.findAllByIdForUpdate(new TreeSet<>(ids));
     }
 
     private void validarDisponibilidade(List<ObjectNode> linhas) {
