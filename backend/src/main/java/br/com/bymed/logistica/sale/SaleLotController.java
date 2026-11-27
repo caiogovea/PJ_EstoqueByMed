@@ -1,15 +1,12 @@
-
 package br.com.bymed.logistica.sale;
 
 import br.com.bymed.logistica.sale.dto.SaleImportRequest;
-
-import jakarta.validation.Valid;
 import com.fasterxml.jackson.databind.JsonNode;
-
-import org.springframework.http.ResponseEntity;
+import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.Map;
 
 @RestController
@@ -23,47 +20,34 @@ public class SaleLotController {
     }
 
     @GetMapping("/lots")
-    public ResponseEntity<?> listar() {
-        return ResponseEntity.ok(saleLotService.listar());
+    public List<?> listar() {
+        return saleLotService.listar();
     }
 
     @GetMapping("/lots/{barcode}")
-    public ResponseEntity<?> buscar(@PathVariable String barcode) {
-        return ResponseEntity.ok(
-            saleLotService.buscarPorBarcode(barcode)
-        );
+    public Object buscar(@PathVariable String barcode) {
+        return saleLotService.buscarPorBarcode(barcode);
     }
 
     @PostMapping("/import")
     @PreAuthorize("hasAnyRole('ADMINISTRADOR', 'ADMINISTRATIVO')")
-    public ResponseEntity<Map<String, Object>> importar(
-        @Valid @RequestBody SaleImportRequest request
-    ) {
-        return ResponseEntity.ok(
-            saleLotService.importar(request)
-        );
+    public Map<String, Object> importar(@Valid @RequestBody SaleImportRequest request) {
+        return saleLotService.importar(request);
     }
 
     @GetMapping("/lots/{barcode}/preview")
-    public ResponseEntity<Map<String, Object>> visualizarBipagem(
-        @PathVariable String barcode
-    ) {
-        return ResponseEntity.ok(
-            saleLotService.visualizarBipagem(barcode)
-        );
+    @PreAuthorize("hasAnyRole('ADMINISTRADOR', 'ADMINISTRATIVO', 'OPERACIONAL')")
+    public Map<String, Object> visualizarBipagem(@PathVariable String barcode) {
+        return saleLotService.visualizarBipagem(barcode);
     }
 
     @PostMapping("/lots/{barcode}/confirm")
-    public ResponseEntity<Map<String, Object>> confirmarBipagem(
+    @PreAuthorize("hasAnyRole('ADMINISTRADOR', 'ADMINISTRATIVO', 'OPERACIONAL')")
+    public Map<String, Object> confirmarBipagem(
         @PathVariable String barcode,
         @RequestBody(required = false) JsonNode body
     ) {
-        JsonNode montagem = body == null
-            ? null
-            : body.get("montagem_ajustada");
-
-        return ResponseEntity.ok(
-            saleLotService.confirmarBipagem(barcode, montagem)
-        );
+        JsonNode montagem = body == null ? null : body.get("montagem_ajustada");
+        return saleLotService.confirmarBipagem(barcode, montagem);
     }
 }

@@ -34,14 +34,13 @@ public class InventoryController {
 
     @PostMapping("/{id}/approve")
     @PreAuthorize("hasRole('ADMINISTRADOR')")
-    public Inventory aprovar(@PathVariable Long id, @RequestBody(required = false) Map<String, String> body) {
-        String nome = body == null ? null : body.get("nome");
-        return service.aprovar(id, nome);
+    public Inventory aprovar(@PathVariable Long id) {
+        return service.aprovar(id);
     }
 
     @PostMapping("/{id}/reject")
     @PreAuthorize("hasRole('ADMINISTRADOR')")
     public Inventory rejeitar(@PathVariable Long id, @RequestBody Map<String, String> body) {
-        return service.rejeitar(id, body.get("motivo"));
+        return service.rejeitar(id, body != null ? body.get("motivo") : null);
     }
 }

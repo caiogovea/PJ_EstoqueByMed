@@ -1,6 +1,7 @@
 package br.com.bymed.logistica.item;
 
 import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -12,8 +13,10 @@ import java.util.Optional;
 
 public interface ItemRepository extends JpaRepository<Item, Long> {
 
+    @EntityGraph(attributePaths = "categoria")
     List<Item> findByAtivoTrue();
 
+    @EntityGraph(attributePaths = "categoria")
     List<Item> findByCategoriaIdAndAtivoTrue(Long categoriaId);
 
     Optional<Item> findByCodigoInterno(String codigoInterno);
@@ -28,6 +31,7 @@ public interface ItemRepository extends JpaRepository<Item, Long> {
         """)
     List<Item> findAllByIdForUpdate(@Param("ids") Collection<Long> ids);
 
+    @EntityGraph(attributePaths = "categoria")
     @Query("""
         SELECT i FROM Item i
         WHERE i.ativo = true

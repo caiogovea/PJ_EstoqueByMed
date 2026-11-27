@@ -1,5 +1,6 @@
 package br.com.bymed.logistica.security;
 
+import br.com.bymed.logistica.user.UserAccount;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
@@ -29,10 +30,25 @@ public class CurrentUserContext {
             .map(GrantedAuthority::getAuthority)
             .toList();
 
+        UserAccount account = extractAccount(authentication.getPrincipal());
+
         return Optional.of(new Identity(
+            account != null ? account.getId() : null,
+            account != null ? account.getNome() : authentication.getName(),
             authentication.getName(),
-            roles
+            roles,
+            account
         ));
+    }
+
+    private UserAccount extractAccount(Object principal) {
+        if (principal instanceof LocalUserPrincipal localUser) {
+            return localUser.getAccount();
+        }
+        if (principal instanceof AuthenticatedUser oidcUser) {
+            return oidcUser.getAccount();
+        }
+        return null;
     }
 
     public Identity requireAuthenticated() {
@@ -42,6 +58,21 @@ public class CurrentUserContext {
                 "Usuário não autenticado."
             )
         );
+    }
+
+    public UserAccount requireAccount() {
+        UserAccount account = requireAuthenticated().account();
+        if (account == null) {
+            throw new ResponseStatusException(
+                HttpStatus.UNAUTHORIZED,
+                "Conta de usuário autenticada não identificada."
+            );
+        }
+        return account;
+    }
+
+    public Long currentUserIdOrNull() {
+        return current().map(Identity::userId).orElse(null);
     }
 
     public String requireUsername() {
@@ -56,7 +87,10 @@ public class CurrentUserContext {
     }
 
     public record Identity(
+        Long userId,
+        String nome,
         String username,
-        List<String> roles
+        List<String> roles,
+        UserAccount account
     ) {}
 }

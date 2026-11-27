@@ -1,5 +1,7 @@
 package br.com.bymed.logistica.item;
 
+import br.com.bymed.logistica.audit.AuditActions;
+import br.com.bymed.logistica.audit.AuditEventPublisher;
 import br.com.bymed.logistica.category.Category;
 import br.com.bymed.logistica.category.CategoryRepository;
 import br.com.bymed.logistica.item.dto.ItemRequest;
@@ -13,7 +15,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Locale;
-import java.util.regex.Pattern;
+import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,17 +29,20 @@ public class ItemService {
     private final ItemRepository itemRepository;
     private final CategoryRepository categoryRepository;
     private final MovementRepository movementRepository;
+    private final AuditEventPublisher auditPublisher;
     private final ObjectMapper objectMapper;
 
     public ItemService(
         ItemRepository itemRepository,
         CategoryRepository categoryRepository,
         MovementRepository movementRepository,
+        AuditEventPublisher auditPublisher,
         ObjectMapper objectMapper
     ) {
         this.itemRepository = itemRepository;
         this.categoryRepository = categoryRepository;
         this.movementRepository = movementRepository;
+        this.auditPublisher = auditPublisher;
         this.objectMapper = objectMapper;
     }
 
@@ -58,6 +63,7 @@ public class ItemService {
     @Transactional
     public ItemResponse criar(ItemRequest request, String usuario) {
         validarNome(request.nome());
+        validarValoresNaoNegativos(request);
 
         if (request.categoriaId() == null) {
             throw new ResponseStatusException(
@@ -103,11 +109,14 @@ public class ItemService {
         item.ativo = true;
         item.createdBy = usuario;
 
-        return ItemResponse.from(itemRepository.save(item));
+        Item salvo = itemRepository.save(item);
+        auditPublisher.publicar(AuditActions.ITEM_CREATED, Map.of("id", salvo.id, "codigo", salvo.codigoInterno));
+        return ItemResponse.from(salvo);
     }
 
     @Transactional
     public ItemResponse atualizar(Long id, ItemRequest request) {
+        validarValoresNaoNegativos(request);
         Item item = buscarEntidade(id);
 
         if (request.nome() != null) {
@@ -169,22 +178,24 @@ public class ItemService {
             item.custoMontagem = null;
         }
 
-        return ItemResponse.from(itemRepository.save(item));
+        Item salvo = itemRepository.save(item);
+        auditPublisher.publicar(AuditActions.ITEM_UPDATED, Map.of("id", salvo.id, "codigo", salvo.codigoInterno));
+        return ItemResponse.from(salvo);
     }
 
     @Transactional
     public void excluir(Long id) {
         Item item = buscarEntidade(id);
 
-        if (positivo(item.quantidadeEstoque) || positivo(item.quantidadeDefeito)) {
+        if (positivo(item.quantidadeEstoque) || positivo(item.quantidadeDefeito) || positivo(item.quantidadeReservada)) {
             throw new ResponseStatusException(
                 HttpStatus.CONFLICT,
-                "O item só pode ser excluído sem saldo em estoque."
+                "O item só pode ser excluído sem saldo físico, defeito ou reserva em estoque."
             );
         }
 
-        boolean possuiMovimentacao = movementRepository.findAll().stream()
-            .anyMatch(movimento -> referenciaItem(movimento, item));
+        String codigo = item.codigoInterno != null ? item.codigoInterno : "";
+        boolean possuiMovimentacao = movementRepository.existsByItemReference(item.id, codigo);
 
         if (possuiMovimentacao) {
             throw new ResponseStatusException(
@@ -194,6 +205,7 @@ public class ItemService {
         }
 
         itemRepository.delete(item);
+        auditPublisher.publicar(AuditActions.ITEM_DEACTIVATED, Map.of("id", id, "codigo", codigo));
     }
 
     @Transactional
@@ -213,7 +225,8 @@ public class ItemService {
 
         itemRepository.save(item);
 
-        for (Movement movimento : movementRepository.findAll()) {
+        String codigo = item.codigoInterno != null ? item.codigoInterno : "";
+        for (Movement movimento : movementRepository.findAllByItemReference(item.id, codigo)) {
             JsonNode original = movimento.itensJson;
 
             if (original == null || !original.isArray()) {
@@ -238,6 +251,26 @@ public class ItemService {
                 movimento.itensJson = atualizados;
                 movementRepository.save(movimento);
             }
+        }
+
+        auditPublisher.publicar(AuditActions.ITEM_RECLASSIFIED, Map.of("id", id, "especificacao", especificacao));
+    }
+
+    private void validarValoresNaoNegativos(ItemRequest r) {
+        if (negativo(r.valorComercial()) || negativo(r.estoqueMinimo())
+            || negativo(r.custoMontagem()) || negativo(r.limiteCriticoPct())
+            || negativo(r.limiteBomPct())) {
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Valores monetários, estoque mínimo e percentuais não podem ser negativos."
+            );
+        }
+        if (r.limiteCriticoPct() != null && r.limiteBomPct() != null
+            && r.limiteCriticoPct().compareTo(r.limiteBomPct()) > 0) {
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "O limite crítico percentual não pode ser maior que o limite bom."
+            );
         }
     }
 
@@ -292,20 +325,8 @@ public class ItemService {
         return valor != null && valor.compareTo(ZERO) > 0;
     }
 
-    private boolean referenciaItem(Movement movimento, Item item) {
-        JsonNode linhas = movimento.itensJson;
-
-        if (linhas == null || !linhas.isArray()) {
-            return false;
-        }
-
-        for (JsonNode linha : linhas) {
-            if (referenciaLinha(linha, item)) {
-                return true;
-            }
-        }
-
-        return false;
+    private boolean negativo(BigDecimal valor) {
+        return valor != null && valor.compareTo(ZERO) < 0;
     }
 
     private boolean referenciaLinha(JsonNode linha, Item item) {

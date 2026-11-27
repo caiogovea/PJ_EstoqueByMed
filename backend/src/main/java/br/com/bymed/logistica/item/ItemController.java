@@ -21,9 +21,7 @@ public class ItemController {
     }
 
     @GetMapping
-    public List<ItemResponse> listar(
-        @RequestParam(required = false) String q
-    ) {
+    public List<ItemResponse> listar(@RequestParam(required = false) String q) {
         return service.listar(q);
     }
 
@@ -49,7 +47,7 @@ public class ItemController {
     @PreAuthorize("hasAnyRole('ADMINISTRADOR', 'ADMINISTRATIVO')")
     public ItemResponse atualizar(
         @PathVariable Long id,
-        @RequestBody ItemRequest request
+        @Valid @RequestBody ItemRequest request
     ) {
         return service.atualizar(id, request);
     }
