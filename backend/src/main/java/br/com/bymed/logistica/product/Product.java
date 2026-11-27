@@ -1,9 +1,9 @@
 package br.com.bymed.logistica.product;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.persistence.*;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
-import com.fasterxml.jackson.databind.JsonNode;
 import java.time.LocalDateTime;
 
 @Entity
@@ -30,10 +30,10 @@ public class Product {
     @Column(name = "montagem_json", columnDefinition = "jsonb")
     public JsonNode montagemJson;
 
-    @Column(name = "sku_ecommerce", length = 150)
+    @Column(name = "sku_ecommerce", length = 120)
     public String skuEcommerce;
 
-    @Column(name = "codigo_estoque", length = 150)
+    @Column(name = "codigo_estoque", length = 120)
     public String codigoEstoque;
 
     @Column(nullable = false)

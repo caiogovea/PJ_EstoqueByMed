@@ -1,8 +1,12 @@
 package br.com.bymed.logistica.audit;
 
 public final class AuditActions {
-
     private AuditActions() {}
+
+    public static final String USER_LOGIN_SUCCESS = "USER_LOGIN_SUCCESS";
+    public static final String USER_LOGIN_FAILED = "USER_LOGIN_FAILED";
+    public static final String USER_CREATED = "USER_CREATED";
+    public static final String USER_UPDATED = "USER_UPDATED";
 
     public static final String ITEM_CREATED = "ITEM_CREATED";
     public static final String ITEM_UPDATED = "ITEM_UPDATED";
@@ -22,12 +26,15 @@ public final class AuditActions {
     public static final String SALE_IMPORTED = "SALE_IMPORTED";
     public static final String SALE_RESERVED = "SALE_RESERVED";
     public static final String SALE_CONFIRMED = "SALE_CONFIRMED";
+    public static final String SALE_CANCELLED = "SALE_CANCELLED";
 
     public static final String TRANSFER_CREATED = "TRANSFER_CREATED";
     public static final String TRANSFER_CONFIRMED = "TRANSFER_CONFIRMED";
+    public static final String TRANSFER_CANCELLED = "TRANSFER_CANCELLED";
 
     public static final String RESHIPMENT_CREATED = "RESHIPMENT_CREATED";
     public static final String RESHIPMENT_CONFIRMED = "RESHIPMENT_CONFIRMED";
+    public static final String RESHIPMENT_CANCELLED = "RESHIPMENT_CANCELLED";
 
     public static final String INVENTORY_CREATED = "INVENTORY_CREATED";
     public static final String INVENTORY_APPROVED = "INVENTORY_APPROVED";

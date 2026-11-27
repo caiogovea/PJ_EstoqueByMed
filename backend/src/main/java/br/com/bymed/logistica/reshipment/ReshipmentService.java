@@ -1,5 +1,7 @@
 package br.com.bymed.logistica.reshipment;
 
+import br.com.bymed.logistica.audit.AuditActions;
+import br.com.bymed.logistica.audit.AuditEventPublisher;
 import br.com.bymed.logistica.item.Item;
 import br.com.bymed.logistica.item.ItemRepository;
 import br.com.bymed.logistica.lot.ReshipmentLot;
@@ -9,13 +11,11 @@ import br.com.bymed.logistica.movement.MovementRepository;
 import br.com.bymed.logistica.product.Product;
 import br.com.bymed.logistica.product.ProductRepository;
 import br.com.bymed.logistica.reshipment.dto.ReshipmentCreateRequest;
-
+import br.com.bymed.logistica.security.CurrentUserContext;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-
 import jakarta.persistence.EntityNotFoundException;
-
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,113 +30,77 @@ public class ReshipmentService {
     private final ItemRepository itemRepository;
     private final ProductRepository productRepository;
     private final MovementRepository movementRepository;
+    private final CurrentUserContext currentUserContext;
+    private final AuditEventPublisher auditPublisher;
     private final ObjectMapper mapper;
 
     public ReshipmentService(
-            ReshipmentLotRepository lotRepository,
-            ItemRepository itemRepository,
-            ProductRepository productRepository,
-            MovementRepository movementRepository,
-            ObjectMapper mapper) {
+        ReshipmentLotRepository lotRepository,
+        ItemRepository itemRepository,
+        ProductRepository productRepository,
+        MovementRepository movementRepository,
+        CurrentUserContext currentUserContext,
+        AuditEventPublisher auditPublisher,
+        ObjectMapper mapper
+    ) {
         this.lotRepository = lotRepository;
         this.itemRepository = itemRepository;
         this.productRepository = productRepository;
         this.movementRepository = movementRepository;
+        this.currentUserContext = currentUserContext;
+        this.auditPublisher = auditPublisher;
         this.mapper = mapper;
     }
 
     @Transactional(readOnly = true)
-    public List<ReshipmentLot> listar() {
-        return lotRepository.findAll();
-    }
+    public List<ReshipmentLot> listar() { return lotRepository.findAll(); }
 
     @Transactional(readOnly = true)
     public ReshipmentLot buscar(String barcode) {
         return lotRepository.findByBarcode(barcode)
-                .orElseThrow(() -> new EntityNotFoundException("Reenvio não encontrado."));
+            .orElseThrow(() -> new EntityNotFoundException("Reenvio não encontrado."));
     }
 
     @Transactional
     public Map<String, Object> criar(ReshipmentCreateRequest request) {
-
         List<JsonNode> produtos = new ArrayList<>();
+        if (request.produtosJson() != null && request.produtosJson().isArray()) request.produtosJson().forEach(produtos::add);
 
-        if (request.produtosJson() != null
-                && request.produtosJson().isArray()) {
-            request.produtosJson().forEach(produtos::add);
-        }
-
-        // Compatibilidade com o formulário antigo de um único SKU.
-        if (produtos.isEmpty()
-                && request.codigo() != null
-                && !request.codigo().isBlank()) {
+        if (produtos.isEmpty() && request.codigo() != null && !request.codigo().isBlank()) {
             ObjectNode unico = mapper.createObjectNode();
             unico.put("codigo", request.codigo());
-            unico.put("quantidade",
-                    request.quantidade() == null
-                            ? BigDecimal.ONE
-                            : request.quantidade());
+            unico.put("quantidade", request.quantidade() == null ? BigDecimal.ONE : request.quantidade());
             produtos.add(unico);
         }
-
-        if (produtos.isEmpty()
-                && request.sku() != null
-                && !request.sku().isBlank()) {
+        if (produtos.isEmpty() && request.sku() != null && !request.sku().isBlank()) {
             ObjectNode unico = mapper.createObjectNode();
             unico.put("sku", request.sku());
-            unico.put("quantidade",
-                    request.quantidade() == null
-                            ? BigDecimal.ONE
-                            : request.quantidade());
+            unico.put("quantidade", request.quantidade() == null ? BigDecimal.ONE : request.quantidade());
             produtos.add(unico);
         }
-
-        if (produtos.isEmpty()) {
-            throw new IllegalArgumentException(
-                    "Adicione ao menos um produto para reenvio.");
-        }
+        if (produtos.isEmpty()) throw new IllegalArgumentException("Adicione ao menos um produto para reenvio.");
 
         List<ObjectNode> linhasEstoque = new ArrayList<>();
-        List<Map<String, Object>> itensExpedicao = new ArrayList<>();
+        List< Map<String, Object> > itensExpedicao = new ArrayList<>();
         List<ObjectNode> produtosNormalizados = new ArrayList<>();
 
         for (int i = 0; i < produtos.size(); i++) {
-
             JsonNode produtoJson = produtos.get(i);
             String sku = texto(produtoJson, "sku", "codigo");
+            BigDecimal quantidade = decimal(produtoJson, "quantidade", "qtd");
+            if (sku.isBlank()) throw new IllegalArgumentException("Produto sem código/SKU na linha " + (i + 1) + ".");
+            if (quantidade.compareTo(BigDecimal.ZERO) <= 0) throw new IllegalArgumentException("Quantidade inválida na linha " + (i + 1) + ".");
 
-            BigDecimal quantidade = decimal(
-                    produtoJson, "quantidade", "qtd");
-
-            if (sku.isBlank()) {
-                throw new IllegalArgumentException(
-                        "Produto sem código/SKU na linha " + (i + 1) + ".");
-            }
-
-            if (quantidade.compareTo(BigDecimal.ZERO) <= 0) {
-                throw new IllegalArgumentException(
-                        "Quantidade inválida na linha " + (i + 1) + ".");
-            }
-
-            Product produto = productRepository
-                    .findBySkuEcommerce(sku).orElse(null);
-
-            Item itemDireto = itemRepository
-                    .findByCodigoInterno(sku).orElse(null);
-
-            String nome = produto != null ? produto.nome
-                    : itemDireto != null ? itemDireto.nome : sku;
+            Product produto = productRepository.findBySkuEcommerce(sku).orElse(null);
+            Item itemDireto = itemRepository.findByCodigoInterno(sku).orElse(null);
+            String nome = produto != null ? produto.nome : itemDireto != null ? itemDireto.nome : sku;
 
             Map<String, Object> expedicao = new LinkedHashMap<>();
             expedicao.put("codigo", sku);
             expedicao.put("nome", nome);
             expedicao.put("qtd", quantidade);
-            expedicao.put(
-                    "composto",
-                    produto != null && Boolean.TRUE.equals(produto.composto));
-            expedicao.put(
-                    "tipoLinha",
-                    produto != null ? "produto" : "item");
+            expedicao.put("composto", produto != null && Boolean.TRUE.equals(produto.composto));
+            expedicao.put("tipoLinha", produto != null ? "produto" : "item");
             itensExpedicao.add(expedicao);
 
             ObjectNode normalizado = mapper.createObjectNode();
@@ -146,44 +110,26 @@ public class ReshipmentService {
             normalizado.put("qtd", quantidade);
             produtosNormalizados.add(normalizado);
 
-            List<ObjectNode> expandidas = expandirProduto(produto, itemDireto, sku, quantidade);
-
-            for (ObjectNode linha : expandidas) {
-                // Reenvio não baixa itens classificados como montagem.
-                if ("montagem".equalsIgnoreCase(
-                        linha.path("tipo").asText())
-                        || "montagem".equalsIgnoreCase(
-                                linha.path("especificacao").asText())) {
-                    continue;
-                }
-
+            for (ObjectNode linha : expandirProduto(produto, itemDireto, sku, quantidade)) {
+                if ("montagem".equalsIgnoreCase(linha.path("tipo").asText())
+                    || "montagem".equalsIgnoreCase(linha.path("especificacao").asText())) continue;
                 linhasEstoque.add(linha);
             }
         }
 
         List<ObjectNode> consolidadas = consolidar(linhasEstoque);
-
-        if (consolidadas.isEmpty()) {
-            throw new IllegalArgumentException(
-                    "Nenhum item de estoque válido para debitar.");
-        }
+        if (consolidadas.isEmpty()) throw new IllegalArgumentException("Nenhum item de estoque válido para debitar.");
 
         bloquearItens(consolidadas);
-
         validarDisponibilidade(consolidadas);
 
-        // Reserva de estoque. Nenhuma baixa física nesta etapa.
         for (ObjectNode linha : consolidadas) {
             Item item = buscarItem(linha.path("item_id").asLong());
-            BigDecimal qtd = linha.path("qtd").decimalValue();
-
-            item.quantidadeReservada = item.quantidadeReservada.add(qtd);
-
+            item.quantidadeReservada = item.quantidadeReservada.add(linha.path("qtd").decimalValue());
             itemRepository.save(item);
         }
 
         String barcode = gerarBarcode();
-
         ReshipmentLot lote = new ReshipmentLot();
         lote.barcode = barcode;
         lote.pedidoNumero = request.pedidoNumero();
@@ -193,8 +139,10 @@ public class ReshipmentService {
         lote.produtosJson = mapper.valueToTree(produtosNormalizados);
         lote.itensJson = mapper.valueToTree(consolidadas);
         lote.status = "reservado";
-
+        lote.createdBy = currentUserContext.currentUserIdOrNull();
         lotRepository.save(lote);
+
+        auditPublisher.publicar(AuditActions.RESHIPMENT_CREATED, Map.of("barcode", barcode, "lotId", lote.id));
 
         Map<String, Object> report = new LinkedHashMap<>();
         report.put("tipo", "reenvio");
@@ -207,11 +155,7 @@ public class ReshipmentService {
         report.put("destinatario_endereco", lote.destinatarioEndereco);
         report.put("itensExpedicao", itensExpedicao);
         report.put("itensEstoque", consolidadas);
-        report.put(
-                "totalItens",
-                itensExpedicao.stream()
-                        .map(it -> (BigDecimal) it.get("qtd"))
-                        .reduce(BigDecimal.ZERO, BigDecimal::add));
+        report.put("totalItens", itensExpedicao.stream().map(it -> (BigDecimal) it.get("qtd")).reduce(BigDecimal.ZERO, BigDecimal::add));
 
         Map<String, Object> resposta = new LinkedHashMap<>();
         resposta.put("success", true);
@@ -220,69 +164,47 @@ public class ReshipmentService {
         resposta.put("status", lote.status);
         resposta.put("itens", consolidadas);
         resposta.put("report", report);
-
         return resposta;
     }
 
     @Transactional
     public Map<String, Object> confirmar(String barcode) {
-
-        if (barcode == null || barcode.isBlank()) {
-            throw new IllegalArgumentException(
-                    "Informe o código de barras.");
-        }
+        if (barcode == null || barcode.isBlank()) throw new IllegalArgumentException("Informe o código de barras.");
 
         ReshipmentLot lote = lotRepository.findByBarcodeForUpdate(barcode.trim())
-                .orElseThrow(() -> new EntityNotFoundException("Reenvio não encontrado."));
+            .orElseThrow(() -> new EntityNotFoundException("Reenvio não encontrado."));
 
         if ("bipado".equalsIgnoreCase(lote.status)) {
-            return Map.of(
-                    "success", true,
-                    "idempotent", true,
-                    "message", "Reenvio já confirmado. Nenhuma baixa adicional.");
+            return Map.of("success", true, "idempotent", true, "message", "Reenvio já confirmado. Nenhuma baixa adicional.");
         }
-
-        if ("cancelado".equalsIgnoreCase(lote.status)) {
-            throw new IllegalArgumentException("Reenvio cancelado.");
-        }
+        if ("cancelado".equalsIgnoreCase(lote.status)) throw new IllegalArgumentException("Reenvio cancelado.");
 
         List<ObjectNode> linhas = lerLinhas(lote.itensJson);
         bloquearItens(linhas);
 
-        // Confere todas as reservas antes de efetuar as baixas.
         for (ObjectNode linha : linhas) {
             Item item = buscarItem(linha.path("item_id").asLong());
             BigDecimal qtd = linha.path("qtd").decimalValue();
-
-            if (item.quantidadeReservada.compareTo(qtd) < 0) {
-                throw new IllegalStateException(
-                        "Reserva insuficiente para " + item.codigoInterno);
-            }
-
-            if (item.quantidadeEstoque.compareTo(qtd) < 0) {
-                throw new IllegalStateException(
-                        "Estoque físico insuficiente para " + item.codigoInterno);
-            }
+            if (item.quantidadeReservada.compareTo(qtd) < 0) throw new IllegalStateException("Reserva insuficiente para " + item.codigoInterno);
+            if (item.quantidadeEstoque.compareTo(qtd) < 0) throw new IllegalStateException("Estoque físico insuficiente para " + item.codigoInterno);
         }
 
         LocalDateTime agora = LocalDateTime.now();
+        Long userId = currentUserContext.currentUserIdOrNull();
 
         for (ObjectNode linha : linhas) {
             Item item = buscarItem(linha.path("item_id").asLong());
             BigDecimal qtd = linha.path("qtd").decimalValue();
-
             item.quantidadeEstoque = item.quantidadeEstoque.subtract(qtd);
-
             item.quantidadeReservada = item.quantidadeReservada.subtract(qtd);
-
             item.saidas = item.saidas.add(qtd);
             item.ultimaMovimentacao = agora;
-
             itemRepository.save(item);
         }
 
         lote.status = "bipado";
         lote.bipadoAt = agora;
+        lote.bipadoPor = userId;
         lotRepository.save(lote);
 
         Movement movimento = new Movement();
@@ -294,6 +216,7 @@ public class ReshipmentService {
         movimento.motivo = lote.motivo;
         movimento.pedidoNumero = lote.pedidoNumero;
         movimento.referenciaId = lote.id;
+        movimento.userId = userId;
         movimento.estornada = false;
 
         ObjectNode detalhes = mapper.createObjectNode();
@@ -302,115 +225,89 @@ public class ReshipmentService {
         detalhes.set("produtos", lote.produtosJson);
         detalhes.set("componentes", lote.itensJson);
         movimento.detalhes = detalhes;
-
         movementRepository.save(movimento);
 
-        return Map.of(
-                "success", true,
-                "barcode", barcode,
-                "status", lote.status,
-                "itens", linhas);
+        auditPublisher.publicar(AuditActions.RESHIPMENT_CONFIRMED, Map.of("barcode", barcode, "lotId", lote.id));
+        return Map.of("success", true, "barcode", barcode, "status", lote.status, "itens", linhas);
     }
 
-    private List<ObjectNode> expandirProduto(
-            Product produto,
-            Item itemDireto,
-            String sku,
-            BigDecimal quantidade) {
-        List<ObjectNode> linhas = new ArrayList<>();
+    @Transactional
+    public Map<String, Object> cancelar(String barcode) {
+        if (barcode == null || barcode.isBlank()) throw new IllegalArgumentException("Informe o código de barras.");
 
+        ReshipmentLot lote = lotRepository.findByBarcodeForUpdate(barcode.trim())
+            .orElseThrow(() -> new EntityNotFoundException("Reenvio não encontrado."));
+
+        if ("cancelado".equalsIgnoreCase(lote.status)) {
+            return Map.of("success", true, "idempotent", true, "message", "Reenvio já estava cancelado.");
+        }
+        if ("bipado".equalsIgnoreCase(lote.status)) {
+            throw new IllegalStateException("Reenvio já confirmado não pode ser cancelado.");
+        }
+
+        List<ObjectNode> linhas = lerLinhas(lote.itensJson);
+        bloquearItens(linhas);
+
+        for (ObjectNode linha : linhas) {
+            Item item = buscarItem(linha.path("item_id").asLong());
+            BigDecimal novaReserva = item.quantidadeReservada.subtract(linha.path("qtd").decimalValue());
+            item.quantidadeReservada = novaReserva.compareTo(BigDecimal.ZERO) < 0 ? BigDecimal.ZERO : novaReserva;
+            itemRepository.save(item);
+        }
+
+        lote.status = "cancelado";
+        lotRepository.save(lote);
+        auditPublisher.publicar(AuditActions.RESHIPMENT_CANCELLED, Map.of("barcode", barcode, "lotId", lote.id));
+        return Map.of("success", true, "barcode", barcode, "status", lote.status);
+    }
+
+    private List<ObjectNode> expandirProduto(Product produto, Item itemDireto, String sku, BigDecimal quantidade) {
+        List<ObjectNode> linhas = new ArrayList<>();
         if (produto != null && Boolean.TRUE.equals(produto.composto)) {
-            adicionarComponentes(
-                    linhas, produto.componentesJson, quantidade);
+            adicionarComponentes(linhas, produto.componentesJson, quantidade);
             return linhas;
         }
-
         Item item = itemDireto;
-
-        if (item == null && produto != null
-                && produto.codigoEstoque != null) {
-            item = itemRepository
-                    .findByCodigoInterno(produto.codigoEstoque)
-                    .orElse(null);
+        if (item == null && produto != null && produto.codigoEstoque != null) {
+            item = itemRepository.findByCodigoInterno(produto.codigoEstoque).orElse(null);
         }
-
-        if (item == null) {
-            throw new EntityNotFoundException(
-                    "Produto/item não encontrado: " + sku);
-        }
-
+        if (item == null) throw new EntityNotFoundException("Produto/item não encontrado: " + sku);
         linhas.add(criarLinha(item, quantidade, "item"));
         return linhas;
     }
 
-    private void adicionarComponentes(
-            List<ObjectNode> destino,
-            JsonNode componentes,
-            BigDecimal quantidadeProduto) {
-        if (componentes == null || !componentes.isArray()) {
-            throw new IllegalArgumentException(
-                    "Produto composto sem componentes cadastrados.");
-        }
-
+    private void adicionarComponentes(List<ObjectNode> destino, JsonNode componentes, BigDecimal quantidadeProduto) {
+        if (componentes == null || !componentes.isArray()) throw new IllegalArgumentException("Produto composto sem componentes cadastrados.");
         for (JsonNode componente : componentes) {
-            String codigo = texto(
-                    componente, "codigo", "codigo_interno");
-
-            if (codigo.isBlank())
-                continue;
-
+            String codigo = texto(componente, "codigo", "codigo_interno");
+            if (codigo.isBlank()) continue;
             Item item = itemRepository.findByCodigoInterno(codigo)
-                    .orElseThrow(() -> new EntityNotFoundException(
-                            "Componente não encontrado: " + codigo));
-
-            BigDecimal qtdComponente = decimal(
-                    componente, "qtd", "quantidade");
-
-            if (qtdComponente.compareTo(BigDecimal.ZERO) <= 0) {
-                qtdComponente = BigDecimal.ONE;
-            }
-
-            destino.add(
-                    criarLinha(
-                            item,
-                            quantidadeProduto.multiply(qtdComponente),
-                            "componente"));
+                .orElseThrow(() -> new EntityNotFoundException("Componente não encontrado: " + codigo));
+            BigDecimal qtdComponente = decimal(componente, "qtd", "quantidade");
+            if (qtdComponente.compareTo(BigDecimal.ZERO) <= 0) qtdComponente = BigDecimal.ONE;
+            destino.add(criarLinha(item, quantidadeProduto.multiply(qtdComponente), "componente"));
         }
     }
 
-    private ObjectNode criarLinha(
-            Item item,
-            BigDecimal quantidade,
-            String tipo) {
+    private ObjectNode criarLinha(Item item, BigDecimal quantidade, String tipo) {
         ObjectNode linha = mapper.createObjectNode();
         linha.put("item_id", item.id);
         linha.put("codigo", item.codigoInterno);
         linha.put("nome", item.nome);
         linha.put("qtd", quantidade);
-        linha.put(
-                "especificacao",
-                item.especificacao == null ? "" : item.especificacao);
+        linha.put("especificacao", item.especificacao == null ? "" : item.especificacao);
         linha.put("tipo", tipo);
         return linha;
     }
 
     private List<ObjectNode> consolidar(List<ObjectNode> linhas) {
         Map<Long, ObjectNode> mapa = new LinkedHashMap<>();
-
         for (ObjectNode linha : linhas) {
             Long id = linha.path("item_id").asLong();
             ObjectNode existente = mapa.get(id);
-
-            if (existente == null) {
-                mapa.put(id, linha.deepCopy());
-            } else {
-                existente.put(
-                        "qtd",
-                        existente.path("qtd").decimalValue()
-                                .add(linha.path("qtd").decimalValue()));
-            }
+            if (existente == null) mapa.put(id, linha.deepCopy());
+            else existente.put("qtd", existente.path("qtd").decimalValue().add(linha.path("qtd").decimalValue()));
         }
-
         return new ArrayList<>(mapa.values());
     }
 
@@ -418,63 +315,46 @@ public class ReshipmentService {
         for (ObjectNode linha : linhas) {
             Item item = buscarItem(linha.path("item_id").asLong());
             BigDecimal qtd = linha.path("qtd").decimalValue();
-
             if (item.getEstoqueDisponivel().compareTo(qtd) < 0) {
-                throw new IllegalArgumentException(
-                        "Saldo insuficiente para " + item.codigoInterno
-                                + ". Disponível: " + item.getEstoqueDisponivel()
-                                + ". Solicitado: " + qtd);
+                throw new IllegalArgumentException("Saldo insuficiente para " + item.codigoInterno + ". Disponível: " + item.getEstoqueDisponivel() + ". Solicitado: " + qtd);
             }
         }
     }
 
     private void bloquearItens(List<ObjectNode> linhas) {
         if (linhas == null || linhas.isEmpty()) return;
-
         SortedSet<Long> ids = new TreeSet<>();
         for (ObjectNode linha : linhas) {
             long id = linha.path("item_id").asLong();
             if (id > 0) ids.add(id);
         }
-
-        if (!ids.isEmpty()) {
-            itemRepository.findAllByIdForUpdate(ids);
-        }
+        if (!ids.isEmpty()) itemRepository.findAllByIdForUpdate(ids);
     }
 
     private Item buscarItem(Long id) {
-        return itemRepository.findById(id)
-                .orElseThrow(() -> new EntityNotFoundException(
-                        "Item " + id + " não encontrado."));
+        return itemRepository.findById(id).orElseThrow(() -> new EntityNotFoundException("Item " + id + " não encontrado."));
     }
 
     private List<ObjectNode> lerLinhas(JsonNode json) {
         List<ObjectNode> linhas = new ArrayList<>();
-
         if (json != null && json.isArray()) {
             for (JsonNode node : json) {
-                if (node instanceof ObjectNode objectNode) {
-                    linhas.add(objectNode.deepCopy());
-                }
+                if (node instanceof ObjectNode objectNode) linhas.add(objectNode.deepCopy());
             }
         }
-
         return linhas;
     }
 
     private String gerarBarcode() {
-        return "REENV-"
-                + UUID.randomUUID().toString()
-                        .replace("-", "").substring(0, 10).toUpperCase();
+        return "REENV-" + UUID.randomUUID().toString().replace("-", "").substring(0, 10).toUpperCase(Locale.ROOT);
     }
 
     private String texto(JsonNode node, String... campos) {
         for (String campo : campos) {
             JsonNode valor = node.path(campo);
             if (!valor.isMissingNode() && !valor.isNull()) {
-                String texto = valor.asText("").trim();
-                if (!texto.isBlank())
-                    return texto;
+                String t = valor.asText("").trim();
+                if (!t.isBlank()) return t;
             }
         }
         return "";
@@ -483,18 +363,9 @@ public class ReshipmentService {
     private BigDecimal decimal(JsonNode node, String... campos) {
         for (String campo : campos) {
             JsonNode valor = node.path(campo);
-
-            if (valor.isNumber()) {
-                return valor.decimalValue();
-            }
-
+            if (valor.isNumber()) return valor.decimalValue();
             if (!valor.isMissingNode() && !valor.isNull()) {
-                try {
-                    return new BigDecimal(
-                            valor.asText().trim().replace(",", "."));
-                } catch (NumberFormatException ignored) {
-                    // Tenta o próximo campo.
-                }
+                try { return new BigDecimal(valor.asText().trim().replace(",", ".")); } catch (NumberFormatException ignored) {}
             }
         }
         return BigDecimal.ZERO;

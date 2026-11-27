@@ -1,9 +1,9 @@
 package br.com.bymed.logistica.movement;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.persistence.*;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
-import com.fasterxml.jackson.databind.JsonNode;
 import java.time.LocalDateTime;
 
 @Entity
@@ -13,16 +13,16 @@ public class Movement {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     public Long id;
 
-    @Column(length = 60)
+    @Column(length = 40, nullable = false)
     public String tipo;
 
-    @Column(length = 60)
+    @Column(length = 80, nullable = false)
     public String classe;
 
-    @Column(length = 100)
+    @Column(length = 80)
     public String origem;
 
-    @Column(length = 150)
+    @Column(length = 120)
     public String barcode;
 
     @JdbcTypeCode(SqlTypes.JSON)

@@ -54,22 +54,20 @@ public class DashboardService {
             if (disponivel.compareTo(BigDecimal.ZERO) <= 0) {
                 itensCriticos++;
             }
-
             if (disponivel.compareTo(minimo) <= 0) {
                 itensAbaixoMinimo++;
             }
         }
 
         List<DashboardResponse.MovementSummary> recentes =
-            movementRepository.findByEstornadaFalseOrderByCreatedAtDesc()
+            movementRepository.findTop10ByEstornadaFalseOrderByCreatedAtDesc()
                 .stream()
-                .limit(10)
                 .map(this::resumirMovimentacao)
                 .toList();
 
         return new DashboardResponse(
             itens.size(),
-            productRepository.findByAtivoTrue().size(),
+            productRepository.countByAtivoTrue(),
             itensCriticos,
             itensAbaixoMinimo,
             estoqueFisico,

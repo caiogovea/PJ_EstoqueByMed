@@ -1,17 +1,20 @@
 package br.com.bymed.logistica.auth;
 
+import br.com.bymed.logistica.audit.AuditActions;
+import br.com.bymed.logistica.audit.AuditEventPublisher;
 import br.com.bymed.logistica.auth.dto.CurrentUserResponse;
 import br.com.bymed.logistica.auth.dto.LoginRequest;
 import br.com.bymed.logistica.security.AuthenticatedUser;
 import br.com.bymed.logistica.security.LocalUserPrincipal;
+import br.com.bymed.logistica.user.UserAccount;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
-import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.context.SecurityContextRepository;
@@ -27,13 +30,19 @@ public class AuthController {
 
     private final AuthenticationManager authenticationManager;
     private final SecurityContextRepository securityContextRepository;
+    private final LoginAttemptService loginAttemptService;
+    private final AuditEventPublisher auditPublisher;
 
     public AuthController(
         AuthenticationManager authenticationManager,
-        SecurityContextRepository securityContextRepository
+        SecurityContextRepository securityContextRepository,
+        LoginAttemptService loginAttemptService,
+        AuditEventPublisher auditPublisher
     ) {
         this.authenticationManager = authenticationManager;
         this.securityContextRepository = securityContextRepository;
+        this.loginAttemptService = loginAttemptService;
+        this.auditPublisher = auditPublisher;
     }
 
     @PostMapping("/login")
@@ -42,69 +51,49 @@ public class AuthController {
         HttpServletRequest request,
         HttpServletResponse response
     ) {
-        Authentication authentication;
+        String email = requestBody.email().trim();
+        String clientIp = request.getRemoteAddr();
+        loginAttemptService.checkAllowed(email, clientIp);
 
+        Authentication authentication;
         try {
             authentication = authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(
-                    requestBody.email().trim(),
-                    requestBody.senha()
-                )
+                new UsernamePasswordAuthenticationToken(email, requestBody.senha())
             );
         } catch (AuthenticationException exception) {
-            throw new ResponseStatusException(
-                HttpStatus.UNAUTHORIZED,
-                "E-mail ou senha inválidos."
-            );
+            loginAttemptService.recordFailure(email, clientIp);
+            auditPublisher.publicar(AuditActions.USER_LOGIN_FAILED, Map.of("email", email));
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "E-mail ou senha inválidos.");
         }
 
-        SecurityContext context =
-            SecurityContextHolder.createEmptyContext();
+        loginAttemptService.recordSuccess(email, clientIp);
 
+        SecurityContext context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(authentication);
         SecurityContextHolder.setContext(context);
+        securityContextRepository.saveContext(context, request, response);
 
-        securityContextRepository.saveContext(
-            context,
-            request,
-            response
-        );
-
-        LocalUserPrincipal principal =
-            (LocalUserPrincipal) authentication.getPrincipal();
-
-        return CurrentUserResponse.from(principal.getAccount());
+        UserAccount account = extractAccount(authentication.getPrincipal());
+        auditPublisher.publicar(AuditActions.USER_LOGIN_SUCCESS, Map.of("email", account.getEmail()));
+        return CurrentUserResponse.from(account);
     }
 
     @GetMapping("/me")
-    public CurrentUserResponse currentUser(
-        Authentication authentication
-    ) {
+    public CurrentUserResponse currentUser(Authentication authentication) {
         if (authentication == null || !authentication.isAuthenticated()) {
-            throw new ResponseStatusException(
-                HttpStatus.UNAUTHORIZED,
-                "Usuário não autenticado."
-            );
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Usuário não autenticado.");
         }
-
-        Object principal = authentication.getPrincipal();
-
-        if (principal instanceof LocalUserPrincipal localUser) {
-            return CurrentUserResponse.from(localUser.getAccount());
-        }
-
-        if (principal instanceof AuthenticatedUser oidcUser) {
-            return CurrentUserResponse.from(oidcUser.getAccount());
-        }
-
-        throw new ResponseStatusException(
-            HttpStatus.UNAUTHORIZED,
-            "Tipo de usuário autenticado não reconhecido."
-        );
+        return CurrentUserResponse.from(extractAccount(authentication.getPrincipal()));
     }
 
     @GetMapping("/csrf")
     public Map<String, String> csrf(CsrfToken csrfToken) {
         return Map.of("token", csrfToken.getToken());
+    }
+
+    private UserAccount extractAccount(Object principal) {
+        if (principal instanceof LocalUserPrincipal localUser) return localUser.getAccount();
+        if (principal instanceof AuthenticatedUser oidcUser) return oidcUser.getAccount();
+        throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Tipo de usuário autenticado não reconhecido.");
     }
 }

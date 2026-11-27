@@ -1,9 +1,9 @@
 package br.com.bymed.logistica.lot;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.persistence.*;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
-import com.fasterxml.jackson.databind.JsonNode;
 import java.time.LocalDateTime;
 
 @Entity
@@ -13,13 +13,13 @@ public class ReshipmentLot {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     public Long id;
 
-    @Column(nullable = false, unique = true, length = 150)
+    @Column(nullable = false, unique = true, length = 120)
     public String barcode;
 
-    @Column(name = "pedido_numero", length = 100)
+    @Column(name = "pedido_numero", length = 100, nullable = false)
     public String pedidoNumero;
 
-    @Column(length = 1000)
+    @Column(length = 1000, nullable = false)
     public String motivo;
 
     @Column(name = "destinatario_nome", length = 200)
@@ -36,7 +36,7 @@ public class ReshipmentLot {
     @Column(name = "itens_json", columnDefinition = "jsonb")
     public JsonNode itensJson;
 
-    @Column(length = 50)
+    @Column(length = 40, nullable = false)
     public String status;
 
     @Column(name = "created_at")

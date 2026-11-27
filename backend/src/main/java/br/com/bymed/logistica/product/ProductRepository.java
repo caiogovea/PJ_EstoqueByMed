@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Optional;
 
 public interface ProductRepository extends JpaRepository<Product, Long> {
+    long countByAtivoTrue();
     List<Product> findByAtivoTrue();
     List<Product> findByNomeContainingIgnoreCaseAndAtivoTrue(String nome);
     Optional<Product> findBySkuEcommerce(String skuEcommerce);

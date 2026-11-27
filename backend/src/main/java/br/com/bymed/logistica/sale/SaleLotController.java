@@ -15,19 +15,13 @@ public class SaleLotController {
 
     private final SaleLotService saleLotService;
 
-    public SaleLotController(SaleLotService saleLotService) {
-        this.saleLotService = saleLotService;
-    }
+    public SaleLotController(SaleLotService saleLotService) { this.saleLotService = saleLotService; }
 
     @GetMapping("/lots")
-    public List<?> listar() {
-        return saleLotService.listar();
-    }
+    public List<?> listar() { return saleLotService.listar(); }
 
     @GetMapping("/lots/{barcode}")
-    public Object buscar(@PathVariable String barcode) {
-        return saleLotService.buscarPorBarcode(barcode);
-    }
+    public Object buscar(@PathVariable String barcode) { return saleLotService.buscarPorBarcode(barcode); }
 
     @PostMapping("/import")
     @PreAuthorize("hasAnyRole('ADMINISTRADOR', 'ADMINISTRATIVO')")
@@ -43,11 +37,14 @@ public class SaleLotController {
 
     @PostMapping("/lots/{barcode}/confirm")
     @PreAuthorize("hasAnyRole('ADMINISTRADOR', 'ADMINISTRATIVO', 'OPERACIONAL')")
-    public Map<String, Object> confirmarBipagem(
-        @PathVariable String barcode,
-        @RequestBody(required = false) JsonNode body
-    ) {
+    public Map<String, Object> confirmarBipagem(@PathVariable String barcode, @RequestBody(required = false) JsonNode body) {
         JsonNode montagem = body == null ? null : body.get("montagem_ajustada");
         return saleLotService.confirmarBipagem(barcode, montagem);
+    }
+
+    @PostMapping("/lots/{barcode}/cancel")
+    @PreAuthorize("hasAnyRole('ADMINISTRADOR', 'ADMINISTRATIVO')")
+    public Map<String, Object> cancelar(@PathVariable String barcode) {
+        return saleLotService.cancelar(barcode);
     }
 }

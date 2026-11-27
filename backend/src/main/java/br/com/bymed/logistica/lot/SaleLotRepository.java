@@ -8,19 +8,17 @@ import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 public interface SaleLotRepository extends JpaRepository<SaleLot, Long> {
-
     Optional<SaleLot> findByBarcode(String barcode);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("""
-        SELECT l FROM SaleLot l
-        WHERE l.barcode = :barcode
-        """)
-    Optional<SaleLot> findByBarcodeForUpdate(
-        @Param("barcode") String barcode
-    );
+    @Query("SELECT l FROM SaleLot l WHERE l.barcode = :barcode")
+    Optional<SaleLot> findByBarcodeForUpdate(@Param("barcode") String barcode);
 
     List<SaleLot> findByStatusOrderByCreatedAtDesc(String status);
+
+    @Query(value = "SELECT DISTINCT jsonb_object_keys(l.pedidos_json) FROM lotes_venda l WHERE LOWER(l.status) <> 'cancelado' AND jsonb_typeof(l.pedidos_json) = 'object'", nativeQuery = true)
+    Set<String> findAllImportedOrderNumbers();
 }
