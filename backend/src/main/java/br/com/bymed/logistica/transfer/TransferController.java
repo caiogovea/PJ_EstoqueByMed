@@ -23,7 +23,7 @@ public class TransferController {
     public Object buscar(@PathVariable String barcode) { return service.buscar(barcode); }
 
     @PostMapping
-    @PreAuthorize("hasAnyRole('ADMINISTRADOR', 'ADMINISTRATIVO')")
+    @PreAuthorize("hasAnyRole('ADMINISTRADOR', 'ADMINISTRATIVO', 'OPERACIONAL')")
     public Map<String, Object> criar(@Valid @RequestBody TransferCreateRequest request) {
         return service.criar(request);
     }

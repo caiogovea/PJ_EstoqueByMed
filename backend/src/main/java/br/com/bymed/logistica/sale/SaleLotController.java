@@ -23,8 +23,13 @@ public class SaleLotController {
     @GetMapping("/lots/{barcode}")
     public Object buscar(@PathVariable String barcode) { return saleLotService.buscarPorBarcode(barcode); }
 
+    @GetMapping("/orders/{pedidoNumero}")
+    public Map<String, Object> buscarPorPedido(@PathVariable String pedidoNumero) {
+        return saleLotService.buscarPorPedido(pedidoNumero);
+    }
+
     @PostMapping("/import")
-    @PreAuthorize("hasAnyRole('ADMINISTRADOR', 'ADMINISTRATIVO')")
+    @PreAuthorize("hasAnyRole('ADMINISTRADOR', 'ADMINISTRATIVO', 'OPERACIONAL')")
     public Map<String, Object> importar(@Valid @RequestBody SaleImportRequest request) {
         return saleLotService.importar(request);
     }

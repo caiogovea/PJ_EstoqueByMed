@@ -33,13 +33,13 @@ public class InventoryController {
     }
 
     @PostMapping("/{id}/approve")
-    @PreAuthorize("hasRole('ADMINISTRADOR')")
+    @PreAuthorize("hasAnyRole('ADMINISTRADOR', 'ADMINISTRATIVO')")
     public Inventory aprovar(@PathVariable Long id) {
         return service.aprovar(id);
     }
 
     @PostMapping("/{id}/reject")
-    @PreAuthorize("hasRole('ADMINISTRADOR')")
+    @PreAuthorize("hasAnyRole('ADMINISTRADOR', 'ADMINISTRATIVO')")
     public Inventory rejeitar(@PathVariable Long id, @RequestBody Map<String, String> body) {
         return service.rejeitar(id, body != null ? body.get("motivo") : null);
     }

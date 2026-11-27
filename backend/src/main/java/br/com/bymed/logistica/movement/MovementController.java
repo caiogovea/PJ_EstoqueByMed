@@ -1,7 +1,13 @@
 package br.com.bymed.logistica.movement;
 
+import br.com.bymed.logistica.movement.dto.ManualEntryRequest;
+import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/v1/movements")
@@ -27,4 +33,17 @@ public class MovementController {
 
     @GetMapping("/{id}")
     public Movement buscar(@PathVariable Long id) { return service.buscar(id); }
+
+    @PostMapping("/manual-entry")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAnyRole('ADMINISTRADOR', 'ADMINISTRATIVO')")
+    public Movement entradaManual(@Valid @RequestBody ManualEntryRequest request) {
+        return service.registrarEntradaManual(request);
+    }
+
+    @PostMapping("/{id}/reverse")
+    @PreAuthorize("hasAnyRole('ADMINISTRADOR', 'ADMINISTRATIVO')")
+    public Movement estornar(@PathVariable Long id, @RequestBody(required = false) Map<String, String> body) {
+        return service.estornar(id, body != null ? body.get("motivo") : null);
+    }
 }

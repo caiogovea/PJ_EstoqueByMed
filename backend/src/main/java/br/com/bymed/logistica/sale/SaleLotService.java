@@ -133,6 +133,9 @@ public class SaleLotService {
             BigDecimal valorLiquido = valorBruto.subtract(desconto);
             if (valorLiquido.compareTo(BigDecimal.ZERO) < 0) valorLiquido = BigDecimal.ZERO;
 
+            String modalidade = text(row, "modalidade", "Modalidade", "servico", "Serviço", "Forma de envio", "forma_envio", "Transportadora");
+            if (modalidade.isBlank()) modalidade = frete.compareTo(BigDecimal.ZERO) <= 0 ? "Frete grátis" : "Outros";
+            linhaPedido.put("modalidade", modalidade);
             linhaPedido.put("frete", frete);
             linhaPedido.put("desconto", desconto);
             linhaPedido.put("valor_bruto", valorBruto);
@@ -187,6 +190,7 @@ public class SaleLotService {
                 meta.put("uf", primeira.path("uf").asText(""));
                 meta.put("cidade", primeira.path("cidade").asText(""));
                 meta.put("cliente", primeira.path("cliente").asText(""));
+                meta.put("modalidade", primeira.path("modalidade").asText(totalFrete.compareTo(BigDecimal.ZERO) <= 0 ? "Frete grátis" : "Outros"));
             }
             pedidosMeta.set(pedido, meta);
         });
@@ -516,5 +520,27 @@ public class SaleLotService {
         value = value.replace("R$", "").replace(" ", "");
         value = (value.contains(",") && value.contains(".")) ? value.replace(".", "").replace(",", ".") : value.replace(",", ".");
         try { return new BigDecimal(value); } catch (NumberFormatException ex) { return BigDecimal.ZERO; }
+    }
+
+    @Transactional(readOnly = true)
+    public Map<String, Object> buscarPorPedido(String pedidoNumero) {
+        if (pedidoNumero == null || pedidoNumero.isBlank()) {
+            throw new IllegalArgumentException("Informe o número do pedido.");
+        }
+        String num = pedidoNumero.trim();
+        List<SaleLot> lotes = saleLotRepository.findByPedidoNumero(num);
+        if (lotes.isEmpty()) {
+            throw new EntityNotFoundException("Pedido não encontrado nos lotes de venda: " + num);
+        }
+        SaleLot lote = lotes.get(0);
+        JsonNode linhas = lote.pedidosJson != null ? lote.pedidosJson.get(num) : mapper.createArrayNode();
+        JsonNode meta = lote.pedidosMeta != null ? lote.pedidosMeta.get(num) : mapper.createObjectNode();
+        Map<String, Object> resp = new LinkedHashMap<>();
+        resp.put("pedido_numero", num);
+        resp.put("barcode", lote.barcode);
+        resp.put("status", lote.status);
+        resp.put("produtos", linhas != null ? linhas : mapper.createArrayNode());
+        resp.put("meta", meta != null ? meta : mapper.createObjectNode());
+        return resp;
     }
 }

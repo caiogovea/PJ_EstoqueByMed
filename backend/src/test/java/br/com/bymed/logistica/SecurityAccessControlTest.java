@@ -7,6 +7,9 @@ import br.com.bymed.logistica.common.exception.GlobalExceptionHandler;
 import br.com.bymed.logistica.config.CorsConfig;
 import br.com.bymed.logistica.config.SecurityConfig;
 import br.com.bymed.logistica.item.ItemController;
+import br.com.bymed.logistica.dashboard.DashboardAnalyticsService;
+import br.com.bymed.logistica.dashboard.DashboardController;
+import br.com.bymed.logistica.dashboard.DashboardService;
 import br.com.bymed.logistica.item.ItemService;
 import br.com.bymed.logistica.sale.SaleLotController;
 import br.com.bymed.logistica.sale.SaleLotService;
@@ -31,6 +34,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -38,7 +42,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest(controllers = {
     SaleLotController.class,
     CategoryController.class,
-    ItemController.class
+    ItemController.class,
+    DashboardController.class
 })
 @Import({
     SecurityConfig.class,
@@ -53,6 +58,8 @@ class SecurityAccessControlTest {
     @MockitoBean private SaleLotService saleLotService;
     @MockitoBean private CategoryService categoryService;
     @MockitoBean private ItemService itemService;
+    @MockitoBean private DashboardService dashboardService;
+    @MockitoBean private DashboardAnalyticsService dashboardAnalyticsService;
 
     private LocalUserPrincipal principal(Long id, String nome, UserRole role) {
         UserAccount account = new UserAccount();
@@ -128,5 +135,12 @@ class SecurityAccessControlTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"nome\":\"Cabos\",\"digitos\":\"CB\"}"))
             .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void operacionalNaoPodeAcessarDashboards() throws Exception {
+        mockMvc.perform(get("/api/v1/dashboard/stock")
+                .with(user(principal(11L, "Operador", UserRole.OPERACIONAL))))
+            .andExpect(status().isForbidden());
     }
 }

@@ -32,20 +32,20 @@ public class MovementRuleController {
     }
 
     @PostMapping
-    @PreAuthorize("hasRole('ADMINISTRADOR')")
+    @PreAuthorize("hasAnyRole('ADMINISTRADOR', 'ADMINISTRATIVO')")
     public MovementRule criar(@Valid @RequestBody MovementRuleRequest request) {
         return service.criar(request);
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasRole('ADMINISTRADOR')")
+    @PreAuthorize("hasAnyRole('ADMINISTRADOR', 'ADMINISTRATIVO')")
     public MovementRule atualizar(@PathVariable Long id, @Valid @RequestBody MovementRuleRequest request) {
         return service.atualizar(id, request);
     }
 
     @PatchMapping("/{id}/active")
-    @PreAuthorize("hasRole('ADMINISTRADOR')")
+    @PreAuthorize("hasAnyRole('ADMINISTRADOR', 'ADMINISTRATIVO')")
     public MovementRule ativar(@PathVariable Long id, @RequestBody Map<String, Boolean> body) {
-        return service.ativar(id, Boolean.TRUE.equals(body.get("ativa")));
+        return service.ativar(id, body != null && Boolean.TRUE.equals(body.get("ativa")));
     }
 }

@@ -21,4 +21,7 @@ public interface SaleLotRepository extends JpaRepository<SaleLot, Long> {
 
     @Query(value = "SELECT DISTINCT jsonb_object_keys(l.pedidos_json) FROM lotes_venda l WHERE LOWER(l.status) <> 'cancelado' AND jsonb_typeof(l.pedidos_json) = 'object'", nativeQuery = true)
     Set<String> findAllImportedOrderNumbers();
+
+    @Query(value = "SELECT * FROM lotes_venda l WHERE LOWER(l.status) <> 'cancelado' AND jsonb_exists(l.pedidos_json, :pedidoNumero) ORDER BY l.created_at DESC", nativeQuery = true)
+    List<SaleLot> findByPedidoNumero(@Param("pedidoNumero") String pedidoNumero);
 }
