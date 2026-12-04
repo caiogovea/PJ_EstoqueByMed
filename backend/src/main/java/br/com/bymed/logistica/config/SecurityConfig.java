@@ -21,6 +21,8 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.www.BasicAuthenticationEntryPoint;
+import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
 import org.springframework.security.web.authentication.www.BasicAuthenticationFilter;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
@@ -49,6 +51,7 @@ public class SecurityConfig {
                 .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler())
             )
             .addFilterAfter(new CsrfCookieFilter(), BasicAuthenticationFilter.class)
+            .httpBasic(httpBasic -> httpBasic.disable())
             .sessionManagement(session -> session
                 .sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED)
                 .sessionFixation(fixation -> fixation.migrateSession())
@@ -58,20 +61,24 @@ public class SecurityConfig {
                     "/api/v1/auth/csrf",
                     "/api/v1/auth/login",
                     "/api/v1/health",
-                    "/swagger-ui.html",
-                    "/swagger-ui/**",
-                    "/v3/api-docs/**",
                     "/error"
                 ).permitAll()
                 .anyRequest().authenticated()
             )
             .exceptionHandling(exception -> exception
-                .authenticationEntryPoint((request, response, error) -> {
-                    response.setStatus(401);
-                    response.setCharacterEncoding(StandardCharsets.UTF_8.name());
-                    response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-                    response.getWriter().write("{\"success\":false,\"error\":\"Autenticação necessária.\"}");
-                })
+                .defaultAuthenticationEntryPointFor(
+                    (request, response, error) -> {
+                        response.setStatus(401);
+                        response.setCharacterEncoding(StandardCharsets.UTF_8.name());
+                        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+                        response.getWriter().write("{\"success\":false,\"error\":\"Autenticação necessária.\"}");
+                    },
+                    new AntPathRequestMatcher("/api/**")
+                )
+                .defaultAuthenticationEntryPointFor(
+                    basicEntryPoint(),
+                    new AntPathRequestMatcher("/**")
+                )
                 .accessDeniedHandler((request, response, error) -> {
                     response.setStatus(403);
                     response.setCharacterEncoding(StandardCharsets.UTF_8.name());
@@ -129,5 +136,12 @@ public class SecurityConfig {
             }
             filterChain.doFilter(request, response);
         }
+    }
+
+    @Bean
+    public BasicAuthenticationEntryPoint basicEntryPoint() {
+        BasicAuthenticationEntryPoint entryPoint = new BasicAuthenticationEntryPoint();
+        entryPoint.setRealmName("byMED Swagger");
+        return entryPoint;
     }
 }
