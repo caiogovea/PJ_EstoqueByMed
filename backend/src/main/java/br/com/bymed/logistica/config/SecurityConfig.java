@@ -42,7 +42,7 @@ import java.nio.charset.StandardCharsets;
 @EnableMethodSecurity
 public class SecurityConfig {
 
-    @Value("${server.servlet.session.cookie.same-site:lax}")
+    @Value("${server.servlet.session.cookie.same-site:none}")
     private String sessionCookieSameSite;
 
     @Value("${server.servlet.session.cookie.secure:true}")

@@ -41,7 +41,7 @@ server:
       cookie:
         http-only: true
         secure: ${SESSION_COOKIE_SECURE:true}
-        same-site: ${SESSION_COOKIE_SAME_SITE:lax}
+        same-site: ${SESSION_COOKIE_SAME_SITE:none}
 
 springdoc:
   api-docs:
