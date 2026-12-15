@@ -24,3 +24,8 @@ dist/
 # Sistema operacional
 .DS_Store
 Thumbs.db
+
+# Planilhas
+*.xlsx
+*.ods
+*.csv
