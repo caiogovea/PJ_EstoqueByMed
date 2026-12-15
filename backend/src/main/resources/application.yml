@@ -59,7 +59,7 @@ logging:
     console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] [req:%X{requestId:-none}] %-5level %logger{36} - %msg%n"
 
 app:
-  frontend-url: ${FRONTEND_URL:http://localhost:5173}
+  frontend-url: ${FRONTEND_URL:https://pjestoquebymed.vercel.app}
   bootstrap-admin:
     name: ${APP_BOOTSTRAP_ADMIN_NAME:}
     email: ${APP_BOOTSTRAP_ADMIN_EMAIL:}
