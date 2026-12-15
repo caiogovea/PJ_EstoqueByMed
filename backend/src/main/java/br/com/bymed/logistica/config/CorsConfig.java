@@ -25,8 +25,7 @@ public class CorsConfig {
         String normalizedFrontendUrl = frontendUrl.trim().replaceAll("/+$", "");
 
         configuration.setAllowedOrigins(List.of(
-            normalizedFrontendUrl,
-            "http://localhost:5173"
+            normalizedFrontendUrl
         ));
 
         configuration.setAllowedMethods(List.of(
