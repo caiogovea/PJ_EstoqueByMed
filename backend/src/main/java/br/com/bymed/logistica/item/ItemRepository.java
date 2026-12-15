@@ -16,13 +16,37 @@ import java.util.Optional;
  */
 public interface ItemRepository extends JpaRepository<Item, Long> {
 
+    interface DashboardRow {
+        Long getId();
+        String getNome();
+        String getCodigoInterno();
+        java.math.BigDecimal getEstoqueMinimo();
+        java.math.BigDecimal getQuantidadeEstoque();
+        java.math.BigDecimal getQuantidadeReservada();
+        java.math.BigDecimal getLimiteCriticoPct();
+        java.math.BigDecimal getLimiteBomPct();
+        Boolean getAtivo();
+    }
+
     @EntityGraph(attributePaths = "categoria")
     List<Item> findByAtivoTrue();
+
+    @Query("""
+        SELECT i.id AS id, i.nome AS nome, i.codigoInterno AS codigoInterno,
+               i.estoqueMinimo AS estoqueMinimo, i.quantidadeEstoque AS quantidadeEstoque,
+               i.quantidadeReservada AS quantidadeReservada,
+               i.limiteCriticoPct AS limiteCriticoPct, i.limiteBomPct AS limiteBomPct,
+               i.ativo AS ativo
+        FROM Item i WHERE i.ativo = true
+        """)
+    List<DashboardRow> findDashboardRowsByAtivoTrue();
 
     @EntityGraph(attributePaths = "categoria")
     List<Item> findByCategoriaIdAndAtivoTrue(Long categoriaId);
 
     Optional<Item> findByCodigoInterno(String codigoInterno);
+
+    List<Item> findByCodigoInternoIn(Collection<String> codigosInternos);
 
     boolean existsByCodigoInterno(String codigoInterno);
 

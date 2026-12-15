@@ -6,10 +6,13 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import java.security.MessageDigest;
 import java.time.LocalDateTime;
+import java.time.Duration;
 import java.util.*;
 
 /**
@@ -17,12 +20,17 @@ import java.util.*;
  */
 @Service
 public class DashboardImportService {
+    private static final long ACTIVE_BATCH_CACHE_TTL_NANOS = Duration.ofMinutes(5).toNanos();
+
     private final DashboardImportRepository repo;
     private final WorkbookSnapshotParser parser;
     private final CurrentUserContext currentUser;
     private final ObjectMapper mapper;
     private final JdbcTemplate jdbc;
     private final DashboardImportMergeService mergeService;
+    private volatile CachedActiveBatch activeBatchCache;
+
+    private record CachedActiveBatch(Optional<DashboardImport> batch, long loadedAtNanos) {}
     public DashboardImportService(DashboardImportRepository repo, WorkbookSnapshotParser parser, CurrentUserContext currentUser, ObjectMapper mapper, JdbcTemplate jdbc, DashboardImportMergeService mergeService) {
         this.repo=repo; this.parser=parser; this.currentUser=currentUser; this.mapper=mapper; this.jdbc=jdbc; this.mergeService=mergeService;
     }
@@ -69,11 +77,37 @@ public class DashboardImportService {
         next.dataCutoffAt=old==null?now:(old.dataCutoffAt!=null?old.dataCutoffAt:old.activatedAt);
         if(old!=null){old.active=false;old.status="SUPERSEDED";repo.saveAndFlush(old);}
         next.active=true; next.status="ACTIVE"; next.activatedAt=now; repo.saveAndFlush(next);
+        activeBatchCache = null;
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    activeBatchCache = null;
+                }
+            });
+        }
         return metadata(next);
     }
     @Transactional(readOnly=true) public Map<String,Object> active() { return repo.findFirstByActiveTrue().map(this::metadata).orElse(Map.of("active",false,"status","EMPTY")); }
     @Transactional(readOnly=true) public List<Map<String,Object>> history() { return repo.findTop20ByOrderByCreatedAtDesc().stream().map(this::metadata).toList(); }
-    @Transactional(readOnly=true) public Optional<DashboardImport> activeBatch() { return repo.findFirstByActiveTrue(); }
+    @Transactional(readOnly=true)
+    public Optional<DashboardImport> activeBatch() {
+        long now = System.nanoTime();
+        CachedActiveBatch cached = activeBatchCache;
+        if (cached != null && now - cached.loadedAtNanos() < ACTIVE_BATCH_CACHE_TTL_NANOS) {
+            return cached.batch();
+        }
+        synchronized (this) {
+            cached = activeBatchCache;
+            now = System.nanoTime();
+            if (cached != null && now - cached.loadedAtNanos() < ACTIVE_BATCH_CACHE_TTL_NANOS) {
+                return cached.batch();
+            }
+            Optional<DashboardImport> loaded = repo.findFirstByActiveTrue();
+            activeBatchCache = new CachedActiveBatch(loaded, System.nanoTime());
+            return loaded;
+        }
+    }
     private Map<String,Object> response(DashboardImport b, JsonNode report) { Map<String,Object> m=metadata(b);m.put("preview",report);return m; }
     private Map<String,Object> metadata(DashboardImport b) {
         Map<String,Object> m=new LinkedHashMap<>();m.put("id",b.id);m.put("status",b.status);m.put("active",b.active);m.put("fileName",b.fileName);m.put("createdAt",b.createdAt);m.put("activatedAt",b.activatedAt);m.put("dataCutoffAt",b.dataCutoffAt);m.put("rowCounts",b.rowCounts);m.put("report",b.report);m.put("sameFilePreviouslyImported",b.duplicateContent); return m;

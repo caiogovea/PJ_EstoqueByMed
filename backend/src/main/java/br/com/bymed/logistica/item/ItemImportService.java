@@ -13,6 +13,7 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -57,6 +58,18 @@ public class ItemImportService {
         }
 
         List<Category> categorias = categoryRepository.findAll();
+        Set<String> codigosParaBuscar = new HashSet<>();
+        for (Map<String, Object> linha : linhas) {
+            if (linha == null || linha.isEmpty()) continue;
+            String codigo = texto(linha, "codigo_interno", "codigo interno", "codigo", "cod interno")
+                .toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9]", "");
+            if (!codigo.isBlank()) codigosParaBuscar.add(codigo);
+        }
+        Map<String, Item> itensExistentes = new HashMap<>();
+        if (!codigosParaBuscar.isEmpty()) {
+            itemRepository.findByCodigoInternoIn(codigosParaBuscar)
+                .forEach(item -> itensExistentes.put(item.codigoInterno, item));
+        }
         Set<String> codigosPlanilha = new HashSet<>();
 
         int criados = 0;
@@ -112,7 +125,7 @@ public class ItemImportService {
                 );
             }
 
-            Item item = itemRepository.findByCodigoInterno(codigo).orElse(null);
+            Item item = itensExistentes.get(codigo);
             boolean novo = item == null;
 
             if (novo) {
