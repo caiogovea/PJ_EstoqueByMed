@@ -22,11 +22,12 @@ public class CorsConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
+        String normalizedFrontendUrl = frontendUrl.trim().replaceAll("/+$", "");
 
         configuration.setAllowedOrigins(List.of(
-    frontendUrl.trim(),
-    "http://localhost:5173"
-));
+            normalizedFrontendUrl,
+            "http://localhost:5173"
+        ));
 
         configuration.setAllowedMethods(List.of(
             "GET", "POST", "PUT", "PATCH",
