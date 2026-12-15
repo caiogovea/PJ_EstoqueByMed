@@ -1,3 +1,6 @@
+/**
+ * Inicializa a aplicação React, registra roteamento e provedores globais e carrega os estilos.
+ */
 import { StrictMode } from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';

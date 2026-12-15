@@ -1,3 +1,6 @@
+/**
+ * Define as rotas da aplicação e os redirecionamentos iniciais conforme a sessão e o perfil do usuário.
+ */
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { ProtectedRoute } from './components/layout/ProtectedRoute';
 import { AppShell } from './components/layout/AppShell';
@@ -13,12 +16,18 @@ import { OccurrencesPage } from './pages/OccurrencesPage';
 import { UsersPage } from './pages/UsersPage';
 import { GuidePage } from './pages/GuidePage';
 
+/**
+ * Escolhe a primeira rota para uma pessoa autenticada e envia sessões ausentes ao login.
+ */
 function StartRedirect() {
   const { user, loading } = useAuth();
   if (loading) return <LoadingState label="Abrindo byMED Logística..."/>;
   if (!user) return <Navigate to="/login" replace/>;
   return <Navigate to={user.role === 'operacional' ? '/estoque' : '/dashboard-estoque'} replace/>;
 }
+/**
+ * Declara o mapa de rotas públicas e protegidas da aplicação.
+ */
 export default function App() {
   return <Routes>
     <Route path="/login" element={<LoginPage/>}/>

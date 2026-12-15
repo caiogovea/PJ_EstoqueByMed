@@ -1,3 +1,6 @@
+/**
+ * Carrega e exibe indicadores integrados de vendas, ocorrências e operação com filtros de período, UF e produto.
+ */
 import { useEffect, useState } from 'react';
 import { RefreshCw, Filter, X, PackageSearch, Activity, Truck, AlertTriangle } from 'lucide-react';
 import { api } from '../services/api';
@@ -7,17 +10,34 @@ import { Bar, BarChart, CartesianGrid, Cell, ComposedChart, Line, Pie, PieChart,
 import { Badge, Button, EmptyState, Field, Input, Kpi, LoadingState, PageHeader, Panel, Select, TableWrap } from '../components/ui';
 import { DashboardSnapshotImport } from '../components/dashboard/DashboardSnapshotImport';
 
+/**
+ * Enumera as unidades federativas disponíveis no filtro do dashboard.
+ */
 const UFS = 'AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO'.split(' ');
+/**
+ * Busca e compõe as seções analíticas do Dashboard Geral.
+ */
 export function GeneralDashboardPage() {
   const { notify } = useToast();
   const [data,setData] = useState<any>(null); const [busy,setBusy] = useState(true);
   const [de,setDe] = useState(yearStart()); const [ate,setAte] = useState(today()); const [uf,setUf] = useState(''); const [produto,setProduto] = useState('');
+  /**
+   * Consulta indicadores considerando período, UF e produto selecionados.
+   */
   const load = async (nextUf = uf, nextProduto = produto, nextDe = de, nextAte = ate) => { setBusy(true); try { const {data:result}=await api.get('/api/v1/dashboard/general',{params:{de:nextDe,ate:nextAte,uf:nextUf||undefined,produto:nextProduto||undefined}});setData(result); } catch(error){notify(error instanceof Error?error.message:'Erro ao carregar dashboard geral.','error');} finally{setBusy(false);} };
   useEffect(()=>{void load();},[]);
   if(busy&&!data) return <LoadingState/>;
   const vendas=data?.vendas||{}; const ocorr=data?.ocorrencias||{}; const op=data?.operacional||{};
+  /**
+   * Preserva rótulos não numéricos e formata valores numéricos do dashboard.
+   */
   const display=(value:any,digits=0)=>typeof value==='string'&&!Number.isFinite(Number(value))?value:number(value,digits);
-  const changeUf=(value:string)=>{setUf(value);void load(value,produto);}; const changeProduct=(value:string)=>{setProduto(value);void load(uf,value);};
+  /**
+   * Aplica a UF selecionada e recarrega os indicadores.
+   */
+  const changeUf=(value:string)=>{setUf(value);void load(value,produto);};
+  /** Atualiza o filtro por produto e recarrega os dados. */
+  const changeProduct=(value:string)=>{setProduto(value);void load(uf,value);};
   return <>
     <PageHeader title="Dashboard Geral" description="Indicadores integrados de vendas, ocorrências e operação." actions={<Button variant="secondary" onClick={()=>void load()} loading={busy}><RefreshCw size={15}/> Atualizar</Button>}/>
     <DashboardSnapshotImport onActivated={()=>void load()}/>

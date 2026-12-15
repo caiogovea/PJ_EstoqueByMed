@@ -1,3 +1,6 @@
+/**
+ * Permite consultar pedidos e registrar ou acompanhar ocorrências logísticas.
+ */
 import { useEffect, useState } from 'react';
 import type { SyntheticEvent } from 'react';
 import { AlertTriangle, CheckCircle2, ExternalLink, Pencil, Plus, RefreshCw, Search } from 'lucide-react';
@@ -9,16 +12,37 @@ import { canManageOccurrences } from '../utils/permissions';
 import { brl, dateTime, humanize, statusTone } from '../utils/format';
 import { Badge, Button, EmptyState, Field, Input, LoadingState, Modal, PageHeader, Panel, SearchBox, Select, TableWrap, Textarea } from '../components/ui';
 
+/**
+ * Define os valores padrão usados na criação de uma ocorrência.
+ */
 const blank={link_ticket:'',pedido_numero:'',produto:'',tipo:'Avaria',descricao:'',precisa_devolucao:false,rastreio_devolucao:'',custo_devolucao:'',codigo_reenvio:'',custo_reenvio:'',sla_dias:'5'};
+/**
+ * Consulta ocorrências e controla seu cadastro e acompanhamento.
+ */
 export function OccurrencesPage(){
  const {user}=useAuth();const {notify}=useToast();const canEdit=canManageOccurrences(user?.role);
  const [list,setList]=useState<Occurrence[]>([]);const [loading,setLoading]=useState(true);const [search,setSearch]=useState('');const [status,setStatus]=useState('');const [pedido,setPedido]=useState('');const [modal,setModal]=useState(false);const [editing,setEditing]=useState<Occurrence|null>(null);const [form,setForm]=useState<any>(blank);const [saving,setSaving]=useState(false);const [orderProducts,setOrderProducts]=useState<any[]>([]);const [orderBusy,setOrderBusy]=useState(false);
+ /**
+  * Busca ocorrências aplicando os filtros atuais de status e pedido.
+  */
  const load=async()=>{setLoading(true);try{const {data}=await api.get('/api/v1/occurrences',{params:{status:status||undefined,pedido_numero:pedido||undefined}});setList(data);}catch(e){notify(e instanceof Error?e.message:'Erro ao carregar ocorrências.','error');}finally{setLoading(false);}};
  useEffect(()=>{void load();},[]);
  const filtered=list.filter(o=>!search||`${o.pedidoNumero} ${o.produto} ${o.tipo} ${o.descricao||''}`.toLowerCase().includes(search.toLowerCase()));
+ /**
+  * Preenche o formulário para criar ou editar uma ocorrência.
+  */
  const open=(occ?:Occurrence)=>{setEditing(occ||null);setOrderProducts([]);setForm(occ?{link_ticket:occ.linkTicket||'',pedido_numero:occ.pedidoNumero||'',produto:occ.produto||'',tipo:occ.tipo||'Avaria',descricao:occ.descricao||'',precisa_devolucao:Boolean(occ.precisaDevolucao),rastreio_devolucao:occ.rastreioDevolucao||'',custo_devolucao:occ.custoDevolucao??'',codigo_reenvio:occ.codigoReenvio||'',custo_reenvio:occ.custoReenvio??'',sla_dias:occ.slaDias??5}:blank);setModal(true);};
+ /**
+  * Consulta os itens do pedido para vincular o produto à ocorrência.
+  */
  const fetchOrder=async()=>{if(!form.pedido_numero)return;setOrderBusy(true);try{const {data}=await api.get(`/api/v1/sales/orders/${encodeURIComponent(form.pedido_numero)}`);const products=data.itens||data.items||data.produtos||[];setOrderProducts(products);if(products.length&&!form.produto)setForm((f:any)=>({...f,produto:products[0].produto||products[0].nome||products[0].sku||''}));notify(`${products.length} produto(s) localizado(s) no pedido.`,'info');}catch(e){notify(e instanceof Error?e.message:'Não foi possível localizar o pedido.','error');}finally{setOrderBusy(false);}};
+ /**
+  * Converte os campos do formulário e cria ou atualiza a ocorrência.
+  */
  const save=async(e?:SyntheticEvent)=>{e?.preventDefault();setSaving(true);try{const payload={link_ticket:form.link_ticket||null,pedido_numero:form.pedido_numero,produto:form.produto,tipo:form.tipo,descricao:form.descricao,precisa_devolucao:form.precisa_devolucao,rastreio_devolucao:form.rastreio_devolucao||null,custo_devolucao:form.custo_devolucao===''?null:Number(form.custo_devolucao),codigo_reenvio:form.codigo_reenvio||null,custo_reenvio:form.custo_reenvio===''?null:Number(form.custo_reenvio),sla_dias:form.sla_dias===''?null:Number(form.sla_dias)};if(editing)await api.put(`/api/v1/occurrences/${editing.id}`,payload);else await api.post('/api/v1/occurrences',payload);notify(editing?'Ocorrência atualizada.':'Ocorrência registrada.');setModal(false);await load();}catch(e){notify(e instanceof Error?e.message:'Falha ao salvar ocorrência.','error');}finally{setSaving(false);}};
+ /**
+  * Marca como concluído o ciclo da ocorrência informada.
+  */
  const complete=async(id:number)=>{try{await api.patch(`/api/v1/occurrences/${id}/status`,{status:'CONCLUIDA'});notify('Ciclo da ocorrência concluído.');await load();}catch(e){notify(e instanceof Error?e.message:'Falha ao concluir ocorrência.','error');}};
  return <>
   <PageHeader title="Ocorrências" description="Acompanhamento de avarias, devoluções, reenvios e prazos de atendimento." actions={<><Button variant="secondary" onClick={()=>void load()} loading={loading}><RefreshCw size={15}/> Atualizar</Button>{canEdit&&<Button onClick={()=>open()}><Plus size={15}/> Nova ocorrência</Button>}</>}/>

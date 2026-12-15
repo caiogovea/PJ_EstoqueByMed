@@ -1,8 +1,10 @@
 
+/* Font families used by the interface and numeric data. */
 @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap');
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+/* Global element defaults and shared box sizing. */
 * {
   box-sizing: border-box;
 }
@@ -495,6 +497,7 @@ a {
   min-width: 0;
   max-width: 100%;
 }
+/* Design tokens define the byMED palette, typography, spacing, motion and shadows. */
 /* byMED institutional system */
 :root {
   font-family: 'Manrope',Inter,system-ui,sans-serif;
@@ -660,6 +663,7 @@ textarea:focus-visible {
   outline: 3px solid var(--color-secondary);
   outline-offset: 2px;
 }
+/* Application shell, navigation, and shared page layout. */
 .sidebar {
   position: fixed;
   inset: 0 auto 0 0;
@@ -890,6 +894,7 @@ textarea:focus-visible {
   flex-wrap: wrap;
   gap: 10px;
 }
+/* Reusable panels, tables, forms, and dashboard building blocks. */
 .panel {
   min-width: 0;
   background: var(--color-neutral-surface);
@@ -1338,6 +1343,7 @@ tbody tr:last-child td {
   border-radius: 20px;
   background: var(--color-neutral-muted);
 }
+/* Dialog, toast, and assistant overlay behavior. */
 .modal-backdrop {
   position: fixed;
   inset: 0;
@@ -1594,6 +1600,7 @@ tbody tr:last-child td {
   background: var(--color-neutral-surface);
   border-color: var(--color-border-subtle);
 }
+/* Authentication screen layout and responsive brand treatment. */
 .login-screen {
   min-height: 100vh;
   display: grid;
@@ -1851,6 +1858,7 @@ tbody tr:last-child td {
 code {
   font-family: var(--font-data);
 }
+/* Tablet and mobile layout adjustments. */
 @media (max-width:1100px) {
   .kpi-grid {
     grid-template-columns: repeat(2,minmax(0,1fr));
@@ -2200,6 +2208,7 @@ code {
     padding: 10px 14px;
   }
 }
+/* Print rules isolate the romaneio from application navigation. */
 @media print {
   body {
     background: var(--color-neutral-surface);
@@ -2286,6 +2295,7 @@ code {
   }
 }
 
+/* Dashboard snapshot import panel: state, preview, validation, and history. */
 /* General dashboard snapshot import */
 .dashboard-import-status{display:flex;align-items:center;gap:var(--space-4);padding:var(--space-4);margin-bottom:var(--space-4);border:1px solid var(--color-neutral-border);border-radius:var(--radius-md);background:var(--color-neutral-surface)}
 .dashboard-import-status-icon{display:grid;place-items:center;flex:0 0 42px;width:42px;height:42px;border-radius:var(--radius-sm);background:var(--color-accent-wash);color:var(--color-primary)}

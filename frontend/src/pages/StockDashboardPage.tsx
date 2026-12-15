@@ -1,3 +1,6 @@
+/**
+ * Apresenta cobertura, risco de ruptura e curva ABC usando o período e os filtros selecionados.
+ */
 import { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { AlertTriangle, Boxes, CalendarDays, PackageCheck, RefreshCw, History } from 'lucide-react';
@@ -7,7 +10,13 @@ import { useToast } from '../contexts/ToastContext';
 import { brl, dateOnly, number, today, yearStart, humanize } from '../utils/format';
 import { Badge, Button, EmptyState, Field, Input, Kpi, LoadingState, PageHeader, Panel, SearchBox, Select, TableWrap } from '../components/ui';
 
+/**
+ * Representa os dados flexíveis retornados pelo endpoint de estoque.
+ */
 type DashboardData = Record<string, any>;
+/**
+ * Mantém as cores usadas para diferenciar status nos gráficos.
+ */
 const stockStatusPalette = [
   { swatch: '#000000' },
   { swatch: '#615050' },
@@ -22,6 +31,9 @@ const stockStatusPalette = [
   { swatch: '#58745F' },
   { swatch: '#615050' }
 ];
+/**
+ * Consulta e apresenta indicadores, cobertura e curva ABC do estoque.
+ */
 export function StockDashboardPage() {
   const { notify } = useToast();
   const [data, setData] = useState<DashboardData | null>(null);
@@ -31,6 +43,9 @@ export function StockDashboardPage() {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
   const [abcMetric, setAbcMetric] = useState<'faturamento'|'quantidade'>('faturamento');
+  /**
+   * Busca os indicadores do estoque para o período selecionado.
+   */
   const load = async () => { setBusy(true); try { const { data: result } = await api.get('/api/v1/dashboard/stock', { params: { de, ate } }); setData(result); } catch (error) { notify(error instanceof Error ? error.message : 'Erro ao carregar dashboard.', 'error'); } finally { setBusy(false); } };
   useEffect(() => { void load(); }, []);
   const products = useMemo(() => (data?.produtos || []).filter((p: any) => (!search || `${p.nome} ${p.sku}`.toLowerCase().includes(search.toLowerCase())) && (!status || p.status === status)), [data, search, status]);

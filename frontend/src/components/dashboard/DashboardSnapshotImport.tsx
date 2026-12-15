@@ -1,3 +1,6 @@
+/**
+ * Gerencia prévia, validação, ativação e histórico da importação do Dashboard Geral.
+ */
 import { useEffect, useState } from 'react';
 import { CheckCircle2, Clock3, FileSpreadsheet, UploadCloud } from 'lucide-react';
 import { api } from '../../services/api';
@@ -7,16 +10,31 @@ import { canManageStock } from '../../utils/permissions';
 import { Button, Panel, TableWrap, Badge } from '../ui';
 import { dateTime } from '../../utils/format';
 
+/**
+ * Descreve os dados de uma importação e os metadados usados na prévia e no histórico.
+ */
 type ImportRecord = { id: string; status: string; active: boolean; fileName: string; createdAt: string; activatedAt?: string; rowCounts?: Record<string, number>; report?: any; preview?: any; sameFilePreviouslyImported?: boolean };
+/**
+ * Lista as abas obrigatórias reconhecidas pelo importador do Dashboard Geral.
+ */
 const SHEETS = ['LotesVenda', 'LotesReenvio', 'LotesTransferencia', 'Ocorrencias', 'Itens', 'Produtos'];
 
+/**
+ * Valida arquivos, mostra a prévia, ativa uma base e atualiza seu histórico.
+ */
 export function DashboardSnapshotImport({ onActivated }: { onActivated: () => void }) {
   const { user } = useAuth(); const { notify } = useToast();
   const [active, setActive] = useState<ImportRecord | null>(null); const [history, setHistory] = useState<ImportRecord[]>([]);
   const [preview, setPreview] = useState<ImportRecord | null>(null); const [completed, setCompleted] = useState<ImportRecord | null>(null); const [file, setFile] = useState<File | null>(null); const [busy, setBusy] = useState(false);
+  /**
+   * Atualiza a importação ativa e o histórico apresentados no painel.
+   */
   const reload = async () => { try { const [a,h] = await Promise.all([api.get('/api/v1/dashboard-imports/active'),api.get('/api/v1/dashboard-imports/history')]); setActive(a.data?.active ? a.data : null); setHistory(h.data || []); } catch { /* dashboard data request presents the relevant error */ } };
   useEffect(() => { void reload(); }, []);
   if (!canManageStock(user?.role)) return null;
+  /**
+   * Envia a planilha para validação e obtém uma prévia sem ativá-la.
+   */
   const submit = async () => {
     if (!file) return;
     if (!/\.(xlsx|ods)$/i.test(file.name)) { notify('Selecione um arquivo XLSX ou ODS.','error'); return; }
@@ -26,6 +44,9 @@ export function DashboardSnapshotImport({ onActivated }: { onActivated: () => vo
     catch(error:any) { notify(error?.response?.data?.message || 'Não foi possível validar a planilha.','error'); }
     finally { setBusy(false); }
   };
+  /**
+   * Confirma a ativação da prévia validada e atualiza o dashboard após sucesso.
+   */
   const activate = async () => {
     if (!preview || preview.status !== 'VALIDATED') return;
     if (!window.confirm('Incorporar os dados desta planilha ao Dashboard Geral?')) return;

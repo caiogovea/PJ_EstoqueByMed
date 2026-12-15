@@ -1,3 +1,6 @@
+/**
+ * Gerencia categorias, itens, produtos vinculados e importação de saldos de estoque.
+ */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ChangeEvent, SyntheticEvent } from 'react';
 import { Plus, Pencil, Trash2, RefreshCw, Layers, Package, Tags, ArrowLeftRight, FileSpreadsheet } from 'lucide-react';
@@ -10,20 +13,44 @@ import { canManageStock } from '../utils/permissions';
 import { brl, dateTime, number, statusTone } from '../utils/format';
 import { Badge, Button, EmptyState, Field, Input, LoadingState, Modal, PageHeader, Panel, SearchBox, Select, TableWrap } from '../components/ui';
 
+/**
+ * Limita as abas de cadastro de itens, produtos e categorias.
+ */
 type Tab = 'items'|'products'|'categories';
+/**
+ * Define o código e a quantidade de um componente de kit.
+ */
 type ComponentLine = { codigo: string; qtd: number };
+/**
+ * Representa uma linha lida de uma planilha de estoque.
+ */
 type ImportRow = Record<string, unknown>;
 
+/**
+ * Normaliza nomes de colunas para aceitar variações de acentuação e pontuação.
+ */
 const normalizeImportKey = (value: string) =>
   value.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
+/**
+ * Obtém o primeiro valor disponível entre os possíveis nomes de uma coluna.
+ */
 const importValue = (row: ImportRow, ...keys: string[]) => {
   const wanted = keys.map(normalizeImportKey);
   const found = Object.entries(row).find(([key]) => wanted.includes(normalizeImportKey(key)));
   return found?.[1] == null ? '' : String(found[1]);
 };
+/**
+ * Define o formulário inicial de cadastro de um item de estoque.
+ */
 const emptyItem = { nome:'', categoria_id:'', letras:'', valor_comercial:'', imagem_url:'', estoque_minimo:'0', especificacao:'produto', custo_montagem:'', limite_critico_pct:'30', limite_bom_pct:'70', ativo:true };
+/**
+ * Define o formulário inicial de cadastro de produto comercial.
+ */
 const emptyProduct = { nome:'', imagemUrl:'', composto:false, skuEcommerce:'', codigoEstoque:'', ativo:true };
+/**
+ * Carrega e mantém os cadastros de estoque, produtos e categorias.
+ */
 export function StockManagementPage() {
   const { user } = useAuth(); const { notify } = useToast(); const canEdit=canManageStock(user?.role);
   const [tab,setTab]=useState<Tab>('items'); const [items,setItems]=useState<Item[]>([]); const [categories,setCategories]=useState<Category[]>([]); const [products,setProducts]=useState<Product[]>([]); const [loading,setLoading]=useState(true);
@@ -32,14 +59,32 @@ export function StockManagementPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [importRows,setImportRows] = useState<ImportRow[]>([]);
   const [importFileName,setImportFileName] = useState('');
+  /**
+   * Atualiza itens, categorias e produtos a partir da API.
+   */
   const load=async()=>{setLoading(true);try{const [i,c,p]=await Promise.all([api.get('/api/v1/items'),api.get('/api/v1/categories'),api.get('/api/v1/products')]);setItems(i.data);setCategories(c.data);setProducts(p.data);}catch(e){notify(e instanceof Error?e.message:'Falha ao carregar estoque.','error');}finally{setLoading(false);}};
   useEffect(()=>{void load();},[]);
   const filteredItems=useMemo(()=>items.filter((item)=>`${item.nome} ${item.codigoInterno} ${item.categoriaNome}`.toLowerCase().includes(search.toLowerCase())&&(!spec||item.especificacao===spec)&&(!categoryFilter||String(item.categoriaId)===categoryFilter)),[items,search,spec,categoryFilter]);
   const filteredProducts=useMemo(()=>products.filter((p)=>`${p.nome} ${p.skuEcommerce||''} ${p.codigoEstoque||''}`.toLowerCase().includes(search.toLowerCase())),[products,search]);
+  /**
+   * Preenche o cadastro de item com valores existentes ou padrão.
+   */
   const openItem=(item?:Item)=>{setEditing(item||null);setItemForm(item?{nome:item.nome,categoria_id:String(item.categoriaId||''),letras:item.codigoInterno?.slice(categories.find(c=>c.id===item.categoriaId)?.digitos.length||0)||'',valor_comercial:item.valorComercial??'',imagem_url:item.imagemUrl||'',estoque_minimo:item.estoqueMinimo??0,especificacao:item.especificacao||'produto',custo_montagem:item.custoMontagem??'',limite_critico_pct:item.limiteCriticoPct??30,limite_bom_pct:item.limiteBomPct??70,ativo:item.ativo}:emptyItem);setModal('item');};
+  /**
+   * Preenche o cadastro de categoria para criação ou edição.
+   */
   const openCategory=(category?:Category)=>{setEditing(category||null);setCategoryForm(category?{nome:category.nome,digitos:category.digitos,cor:category.cor}:{nome:'',digitos:'',cor:'#F6EB43'});setModal('category');};
+  /**
+   * Preenche produto e componentes para criação ou edição.
+   */
   const openProduct=(product?:Product)=>{setEditing(product||null);setProductForm(product?{nome:product.nome,imagemUrl:product.imagemUrl||'',composto:product.composto,skuEcommerce:product.skuEcommerce||'',codigoEstoque:product.codigoEstoque||'',ativo:product.ativo}:emptyProduct);setComponents(product?.componentesJson?.length?product.componentesJson.map(x=>({...x})):[{codigo:'',qtd:1}]);setAssemblies(product?.montagemJson?.length?product.montagemJson.map(x=>({...x})):[]);setModal('product');};
+  /**
+   * Valida o código e envia a criação ou atualização do item.
+   */
   const saveItem=async(event?:SyntheticEvent)=>{event?.preventDefault();setSaving(true);try{const payload={nome:itemForm.nome,categoria_id:Number(itemForm.categoria_id),letras:itemForm.letras.toUpperCase(),valor_comercial:itemForm.valor_comercial===''?null:Number(itemForm.valor_comercial),imagem_url:itemForm.imagem_url||null,estoque_minimo:Number(itemForm.estoque_minimo||0),especificacao:itemForm.especificacao,custo_montagem:itemForm.especificacao==='montagem'&&itemForm.custo_montagem!==''?Number(itemForm.custo_montagem):null,limite_critico_pct:Number(itemForm.limite_critico_pct||30),limite_bom_pct:Number(itemForm.limite_bom_pct||70),ativo:itemForm.ativo};if(!payload.nome||!payload.categoria_id||!/^[A-Z0-9]{3}$/.test(payload.letras))throw new Error('Informe nome, categoria e exatamente 3 caracteres alfanuméricos em Letras.');if(editing)await api.put(`/api/v1/items/${editing.id}`,payload);else await api.post('/api/v1/items',payload);notify(editing?'Item atualizado.':'Item criado.');setModal(null);await load();}catch(e){notify(e instanceof Error?e.message:'Não foi possível salvar item.','error');}finally{setSaving(false);}};
+  /**
+   * Lê uma planilha, valida as colunas mínimas e prepara a prévia de importação.
+   */
   const handleExcelFile = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
@@ -75,6 +120,9 @@ export function StockManagementPage() {
     }
   };
 
+  /**
+   * Envia as linhas revisadas para importação e apresenta o resultado.
+   */
   const confirmImport = async () => {
     if (!importRows.length) return;
 
@@ -96,9 +144,21 @@ export function StockManagementPage() {
     }
   };
 
+  /**
+   * Valida os dígitos identificadores e salva a categoria.
+   */
   const saveCategory=async(event?:SyntheticEvent)=>{event?.preventDefault();setSaving(true);try{if(!/^[a-z0-9]{2}$/i.test(categoryForm.digitos))throw new Error('O código identificador deve conter exatamente 2 caracteres alfanuméricos.');if(editing)await api.put(`/api/v1/categories/${editing.id}`,categoryForm);else await api.post('/api/v1/categories',categoryForm);notify(editing?'Categoria atualizada.':'Categoria criada.');setModal(null);await load();}catch(e){notify(e instanceof Error?e.message:'Falha ao salvar categoria.','error');}finally{setSaving(false);}};
+  /**
+   * Valida vínculos e componentes e salva o produto.
+   */
   const saveProduct=async(event?:SyntheticEvent)=>{event?.preventDefault();setSaving(true);try{const payload={...productForm,codigoEstoque:productForm.composto?null:productForm.codigoEstoque||null,componentesJson:productForm.composto?components.filter(c=>c.codigo.trim()&&c.qtd>0):null,montagemJson:productForm.composto?assemblies.filter(c=>c.codigo.trim()&&c.qtd>0):null};if(!payload.nome)throw new Error('Informe o nome do produto.');if(productForm.composto&&!payload.componentesJson?.length)throw new Error('Inclua pelo menos um componente para o produto composto.');if(editing)await api.put(`/api/v1/products/${editing.id}`,payload);else await api.post('/api/v1/products',payload);notify(editing?'Produto atualizado.':'Produto cadastrado.');setModal(null);await load();}catch(e){notify(e instanceof Error?e.message:'Falha ao salvar produto.','error');}finally{setSaving(false);}};
+  /**
+   * Confirma e envia a exclusão ou desativação do cadastro selecionado.
+   */
   const remove=async(kind:'items'|'categories'|'products',id:number)=>{if(!window.confirm('Confirma esta exclusão/desativação?'))return;try{await api.delete(`/api/v1/${kind}/${id}`);notify('Operação concluída.');await load();}catch(e){notify(e instanceof Error?e.message:'Falha ao excluir registro.','error');}};
+  /**
+   * Confirma e alterna a classificação entre produto e montagem.
+   */
   const reclassify=async(item:Item)=>{const next=item.especificacao==='produto'?'montagem':'produto';if(!window.confirm(`Reclassificar ${item.nome} como ${next}?`))return;try{await api.patch(`/api/v1/items/${item.id}/classification`,{especificacao:next});notify('Classificação atualizada.');await load();}catch(e){notify(e instanceof Error?e.message:'Falha ao reclassificar.','error');}};
   const categoryForForm=categories.find(c=>String(c.id)===String(itemForm.categoria_id));
   const previewCode=`${categoryForForm?.digitos||'??'}${(itemForm.letras||'___').toUpperCase()}`;

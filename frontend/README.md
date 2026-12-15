@@ -59,3 +59,13 @@ A navegação e as ações são condicionadas aos perfis `administrador`, `admin
 - Os romaneios usam JsBarcode e podem ser impressos ou salvos em PDF pelo diálogo do navegador.
 - O botão do Google/OAuth não é exibido; o fluxo atual é login local por e-mail e senha.
 - O endpoint de movimentações não possui filtro textual geral no backend atual; a busca textual da interface atua sobre a página retornada pela API.
+
+## Organização e documentação do código
+
+- `src/main.tsx` inicializa React, roteamento, sessão e notificações; `src/App.tsx` declara as rotas e seus controles de acesso.
+- `src/pages/` contém as telas de dashboard, estoque, movimentação, ocorrências, usuários, guia e autenticação.
+- `src/components/` contém a navegação, o assistente, a importação de snapshots e os elementos visuais reutilizáveis.
+- `src/contexts/` mantém sessão e notificações compartilhadas; `src/services/api.ts` concentra HTTP, CSRF, sessão expirada e caminhos REST.
+- `src/types/` descreve os contratos da API; `src/utils/` contém formatação e regras de apresentação por perfil.
+- `src/index.css` documenta os tokens visuais, o layout, os componentes e os ajustes responsivos e de impressão.
+- Os módulos TypeScript documentam seus componentes, tipos, utilitários e rotinas com comentários JSDoc. Os arquivos JSON gerados, como `package-lock.json` e `tsconfig*.json`, não aceitam comentários; seus propósitos são explicados neste README e nos scripts de `package.json`.

@@ -1,6 +1,12 @@
+/**
+ * Apresenta o romaneio em diálogo acessível e disponibiliza a impressão pelo navegador.
+ */
 import { BarcodeSvg } from './BarcodeSvg';
 import { useRef } from 'react';
 import { Button, useDialogFocus } from './index';
+/**
+ * Exibe itens e código do romaneio em diálogo com suporte à impressão.
+ */
 export function PrintRomaneio({ barcode, title, rows, onClose }: { barcode:string; title:string; rows:any[]; onClose:()=>void }) {
   const dialogRef = useRef<HTMLDivElement>(null);
   useDialogFocus(dialogRef, onClose);

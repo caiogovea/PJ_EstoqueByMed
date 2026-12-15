@@ -1,4 +1,5 @@
 /** @type {import('tailwindcss').Config} */
+/** Mapeia os tokens CSS da byMED para as classes utilitárias do Tailwind. */
 export default {
   content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
   theme: {

@@ -1,3 +1,6 @@
+/**
+ * Coordena importações, bipagem, transferências, reenvios, entradas e solicitações de inventário.
+ */
 import { useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import * as XLSX from 'xlsx';
@@ -12,12 +15,33 @@ import { Badge, Button, EmptyState, Field, Input, Kpi, LoadingState, Modal, Page
 import { PrintRomaneio } from '../components/ui/PrintRomaneio';
 import { BarcodeSvg } from '../components/ui/BarcodeSvg';
 
+/**
+ * Limita as seções do registro às operações disponíveis na tela.
+ */
 type ActiveTab='import'|'scan'|'transfer'|'reshipment'|'entry'|'inventory';
+/**
+ * Descreve o romaneio preparado para visualização ou impressão.
+ */
 type LotResult={barcode:string;title:string;rows:any[]};
+/**
+ * Fornece os valores iniciais de uma linha de itens da movimentação.
+ */
 const initialLine={codigo:'',qtd:1,incluir_montagem:false,montagem_selecionada:[] as any[]};
+/**
+ * Normaliza cabeçalhos de planilha para comparação sem acentos ou pontuação.
+ */
 function normalizeKey(key:string){return key.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');}
+/**
+ * Converte números da planilha nos formatos brasileiro e internacional.
+ */
 function parseSheetNumber(value:any){if(typeof value==='number')return value;const raw=String(value??'').trim().replace(/R\$|\s/g,'');if(!raw)return 0;const normalized=raw.includes(',')?raw.replace(/\./g,'').replace(',','.'):raw;const result=Number(normalized);return Number.isFinite(result)?result:NaN;}
+/**
+ * Localiza frete ou modalidade de envio e reconhece casos de frete grátis.
+ */
 function freightValue(row:any){const key=Object.keys(row).find(k=>['frete','freteproporcional'].includes(normalizeKey(k)));if(key)return parseSheetNumber(row[key]);const modality=Object.keys(row).find(k=>['modalidade','formadeenvio','servico','transportadora'].includes(normalizeKey(k)));if(modality&&/frete\s*gr[aá]tis|gratuito/i.test(String(row[modality])))return 0;return null;}
+/**
+ * Coordena as rotinas de entrada, importação, bipagem e saída de estoque.
+ */
 export function MovementRegistryPage(){
   const {user}=useAuth();const {notify}=useToast();const canCreate=canWriteOperations(user?.role);const canAdmin=canManageStock(user?.role);
   const [tab,setTab]=useState<ActiveTab>('import');const [items,setItems]=useState<Item[]>([]);const [products,setProducts]=useState<Product[]>([]);const [loading,setLoading]=useState(true);const [pending,setPending]=useState<any[]>([]);
@@ -28,22 +52,67 @@ export function MovementRegistryPage(){
   const [nfForm,setNfForm]=useState({itemId:'',numeroNf:'',chaveNf:'',quantidade:'',fornecedor:'',dataRecebida:new Date().toLocaleDateString('en-CA')});const [manualForm,setManualForm]=useState({item_id:'',codigo:'',classe:'Retorno',quantidade:'',pedido_numero:'',motivo:''});const [nfList,setNfList]=useState<any[]>([]);
   const [counts,setCounts]=useState<Record<number,string>>({});const [report,setReport]=useState<LotResult|null>(null);const [saving,setSaving]=useState(false);
 
+  /**
+   * Carrega cadastros, lotes reservados e entradas de nota fiscal.
+   */
   const loadBase=async()=>{setLoading(true);try{const [i,p,sl,tl,rl,nf]=await Promise.all([api.get('/api/v1/items'),api.get('/api/v1/products'),api.get('/api/v1/sales/lots'),api.get('/api/v1/transfers'),api.get('/api/v1/reshipments'),canAdmin?api.get('/api/v1/nf-entries'):Promise.resolve({data:[]})]);setItems(i.data);setProducts(p.data);setPending([...sl.data.map((x:any)=>({...x,kind:'sale'})),...tl.data.map((x:any)=>({...x,kind:'transfer'})),...rl.data.map((x:any)=>({...x,kind:'reshipment'}))].filter((x:any)=>String(x.status).toLowerCase()==='reservado'));setNfList(nf.data);}catch(e){notify(e instanceof Error?e.message:'Erro ao carregar dados operacionais.','error');}finally{setLoading(false);}};
   useEffect(()=>{void loadBase();},[]);
   const activeItems=useMemo(()=>items.filter(i=>i.ativo),[items]);
+  /**
+   * Lê a primeira aba da planilha e prepara as linhas para importação.
+   */
   const uploadFile=async(file?:File)=>{if(!file)return;try{const buffer=await file.arrayBuffer();const workbook=XLSX.read(buffer,{type:'array',cellDates:true});const sheet=workbook.Sheets[workbook.SheetNames[0]];const parsed=XLSX.utils.sheet_to_json<any>(sheet,{defval:'',raw:false});if(!parsed.length)throw new Error('A planilha não possui linhas válidas.');setRows(parsed);setFileName(file.name);setImportResult(null);notify(`${parsed.length} linhas lidas da planilha.`);}catch(e){notify(e instanceof Error?e.message:'Não foi possível ler a planilha.','error');}};
+  /**
+   * Separa frete grátis para obter a decisão da pessoa usuária antes do envio.
+   */
   const startImport=()=>{const free=rows.filter(r=>{const f=freightValue(r);return f!==null&&f<=0;});const paid=rows.filter(r=>{const f=freightValue(r);return f===null||f>0;});if(free.length){setFreightFreeRows(free);setFreightPaidRows(paid);setShowFreightChoice(true);}else void sendImport(rows);};
+  /**
+   * Envia as linhas escolhidas e atualiza lotes e romaneio após sucesso.
+   */
   const sendImport=async(list:any[])=>{setImporting(true);setShowFreightChoice(false);try{const {data}=await api.post('/api/v1/sales/import',{rows:list});setImportResult(data);if(data.success){notify('Importação concluída e lotes reservados.');setReport({barcode:data.barcode,title:'Romaneio de vendas / Bling',rows:(data.itens||[]).map((x:any)=>({codigo:x.codigo,nome:x.nome,qtd:x.qtd}))});await loadBase();}else notify(data.error||'Nenhum pedido pôde ser importado.','error');}catch(e){notify(e instanceof Error?e.message:'Falha na importação.','error');}finally{setImporting(false);}};
+  /**
+   * Busca o lote pelo código e prepara seus dados para conferência.
+   */
   const openScan=async(code:string)=>{const normalized=code.trim().toUpperCase();if(!normalized)return;setScanning(true);setScanData(null);setMontage([]);try{if(normalized.startsWith('VENDA-')){const {data}=await api.get(`/api/v1/sales/lots/${encodeURIComponent(normalized)}/preview`);setScanKind('sale');setScanData(data);setMontage((data.montagem||[]).map((x:any)=>({item_id:x.item_id,codigo:x.codigo,qtd:Number(x.qtd)})));}else if(normalized.startsWith('TRF-')){const {data}=await api.get(`/api/v1/transfers/${encodeURIComponent(normalized)}`);setScanKind('transfer');setScanData(data);}else if(normalized.startsWith('REENV-')){const {data}=await api.get(`/api/v1/reshipments/${encodeURIComponent(normalized)}`);setScanKind('reshipment');setScanData(data);}else throw new Error('Código inválido. Use VENDA-, TRF- ou REENV-.');}catch(e){notify(e instanceof Error?e.message:'Código não encontrado.','error');}finally{setScanning(false);}};
+  /**
+   * Confirma a bipagem e atualiza o saldo operacional.
+   */
   const confirmScan=async()=>{if(!scanData||!scanKind)return;setSaving(true);try{let data:any;if(scanKind==='sale')({data}=await api.post(`/api/v1/sales/lots/${encodeURIComponent(scanData.barcode||barcode.trim())}/confirm`,montage.length?{montagem_ajustada:montage}:{}));else if(scanKind==='transfer')({data}=await api.post(`/api/v1/transfers/${encodeURIComponent(scanData.barcode||barcode.trim())}/confirm`));else ({data}=await api.post(`/api/v1/reshipments/${encodeURIComponent(scanData.barcode||barcode.trim())}/confirm`));if(data.idempotent)notify('Código já bipado anteriormente — nenhuma baixa duplicada.','info');else notify('Bipagem confirmada.');setScanData(data);await loadBase();}catch(e){notify(e instanceof Error?e.message:'Falha ao confirmar bipagem.','error');}finally{setSaving(false);}};
+  /**
+   * Solicita o cancelamento do lote e recarrega os dados.
+   */
   const cancelLot=async(lot:any)=>{const route=lot.kind==='sale'?'sales/lots':lot.kind==='transfer'?'transfers':'reshipments';if(!window.confirm(`Cancelar o lote ${lot.barcode}?`))return;try{await api.post(`/api/v1/${route}/${encodeURIComponent(lot.barcode)}/cancel`);notify('Lote cancelado.');await loadBase();}catch(e){notify(e instanceof Error?e.message:'Não foi possível cancelar lote.','error');}};
+  /**
+   * Valida e cria uma transferência de estoque.
+   */
   const createTransfer=async(e:FormEvent)=>{e.preventDefault();setSaving(true);try{const payload={setor_destino:transferForm.setor_destino,solicitante:transferForm.solicitante,observacao:transferForm.observacao,produtos_json:transferLines.filter(x=>x.codigo&&x.qtd>0).map(x=>({sku:x.codigo,codigo:x.codigo,qtd:Number(x.qtd),incluir_montagem:!!x.incluir_montagem,montagem_selecionada:(x.montagem_selecionada||[]).map((m:any)=>({codigo:m.codigo,qtd:Number(m.qtd),incluir:true}))}))};if(!payload.produtos_json.length)throw new Error('Adicione ao menos um item à transferência.');const {data}=await api.post('/api/v1/transfers',payload);notify('Transferência interna criada.');setReport({barcode:data.barcode,title:'Romaneio de transferência interna',rows:payload.produtos_json.map(x=>({codigo:x.codigo,nome:activeItems.find(i=>i.codigoInterno===x.codigo)?.nome,qtd:x.qtd}))});setTransferLines([{...initialLine,montagem_selecionada:[]}]);await loadBase();}catch(error){notify(error instanceof Error?error.message:'Falha ao criar transferência.','error');}finally{setSaving(false);}};
+  /**
+   * Consulta produtos do pedido para preparar um reenvio.
+   */
   const fetchOrder=async()=>{if(!reshipForm.pedido_numero)return;try{const {data}=await api.get(`/api/v1/sales/orders/${encodeURIComponent(reshipForm.pedido_numero)}`);const lines=data.produtos||data.itens||data.items||[];setOrderItems(lines);if(lines.length)setReshipLines(lines.map((x:any)=>({sku:x.sku||x.codigo||'',codigo:x.codigo||x.sku||'',qtd:Number(x.qtd||x.quantidade||1)})));notify('Pedido consultado. Selecione os itens para o reenvio.','info');}catch(e){notify(e instanceof Error?e.message:'Pedido não encontrado.','error');}};
+  /**
+   * Valida e cria o lote de reenvio.
+   */
   const createReshipment=async(e:FormEvent)=>{e.preventDefault();setSaving(true);try{const payload={pedido_numero:reshipForm.pedido_numero,motivo:reshipForm.motivo,destinatario_nome:reshipForm.destinatario_nome,destinatario_endereco:reshipForm.destinatario_endereco,produtos_json:reshipLines.filter(x=>(x.sku||x.codigo)&&x.qtd>0).map(x=>({sku:x.sku||x.codigo,codigo:x.codigo||x.sku,qtd:Number(x.qtd)}))};if(!payload.produtos_json.length)throw new Error('Adicione produtos ao reenvio.');const {data}=await api.post('/api/v1/reshipments',payload);notify('Reenvio criado e reservado.');setReport({barcode:data.barcode,title:'Romaneio de reenvio',rows:payload.produtos_json});await loadBase();}catch(e){notify(e instanceof Error?e.message:'Falha ao criar reenvio.','error');}finally{setSaving(false);}};
+  /**
+   * Registra os dados da nota fiscal e suas linhas de entrada.
+   */
   const createNf=async(e:FormEvent)=>{e.preventDefault();setSaving(true);try{await api.post('/api/v1/nf-entries',{itemId:Number(nfForm.itemId),numeroNf:nfForm.numeroNf,chaveNf:nfForm.chaveNf||null,quantidade:Number(nfForm.quantidade),fornecedor:nfForm.fornecedor||null,dataRecebida:nfForm.dataRecebida||null});notify('Entrada de nota fiscal registrada.');setNfForm({...nfForm,numeroNf:'',chaveNf:'',quantidade:'',fornecedor:''});await loadBase();}catch(e){notify(e instanceof Error?e.message:'Falha ao registrar NF.','error');}finally{setSaving(false);}};
+  /**
+   * Registra uma entrada manual conforme os campos informados.
+   */
   const createManual=async(e:FormEvent)=>{e.preventDefault();setSaving(true);try{await api.post('/api/v1/movements/manual-entry',{item_id:manualForm.item_id?Number(manualForm.item_id):null,codigo:manualForm.codigo||null,classe:manualForm.classe,quantidade:Number(manualForm.quantidade),pedido_numero:manualForm.pedido_numero||null,motivo:manualForm.motivo||null});notify('Entrada manual registrada.');setManualForm({...manualForm,quantidade:'',pedido_numero:'',motivo:''});await loadBase();}catch(e){notify(e instanceof Error?e.message:'Falha na entrada manual.','error');}finally{setSaving(false);}};
+  /**
+   * Envia a contagem física para conferência e aprovação.
+   */
   const createInventory=async()=>{const contagens=Object.entries(counts).filter(([,q])=>q!==''&&Number(q)>=0).map(([id,q])=>{const item=items.find(i=>i.id===Number(id))!;return {item_id:item.id,codigo:item.codigoInterno,qtd_contada:Number(q)};});if(!contagens.length){notify('Informe ao menos uma contagem física.','error');return;}setSaving(true);try{await api.post('/api/v1/inventories',{contagens_json:contagens,usuario_nome:user?.nome});notify('Solicitação de inventário enviada para aprovação.');setCounts({});}catch(e){notify(e instanceof Error?e.message:'Falha ao solicitar inventário.','error');}finally{setSaving(false);}};
+  /**
+   * Confirma o estorno da entrada de nota fiscal selecionada.
+   */
   const reverseNf=async(id:number)=>{if(!window.confirm('Confirma o estorno desta entrada de NF?'))return;try{await api.post(`/api/v1/nf-entries/${id}/reverse`);notify('Entrada estornada.');await loadBase();}catch(e){notify(e instanceof Error?e.message:'Falha ao estornar NF.','error');}};
+  /**
+   * Troca de aba e limpa o estado temporário da operação anterior.
+   */
   const setTabSafe=(next:ActiveTab)=>{setTab(next);};
   return <>
     <PageHeader title="Registro de movimentação" description="Central de operação diária para importação, bipagem e lançamentos de estoque." actions={<Button variant="secondary" onClick={()=>void loadBase()} loading={loading}><RefreshCw size={15}/> Atualizar</Button>}/>

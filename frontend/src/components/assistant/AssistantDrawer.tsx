@@ -1,3 +1,6 @@
+/**
+ * Implementa o assistente lateral de consulta e a apresentação legível de respostas da API.
+ */
 
 import { useRef, useState } from 'react';
 import {
@@ -17,12 +20,21 @@ import { api } from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { Button, Input, useDialogFocus } from '../ui';
 
+/**
+ * Representa um objeto de resposta da API cujas propriedades ainda não foram validadas.
+ */
 type UnknownRecord = Record<string, unknown>;
 
+/**
+ * Confirma que um valor é um objeto simples antes de percorrer seus campos.
+ */
 function isRecord(value: unknown): value is UnknownRecord {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+/**
+ * Converte nomes técnicos de propriedades em rótulos compreensíveis em português.
+ */
 function formatLabel(value: string) {
   const aliases: Record<string, string> = {
     id: 'Código',
@@ -58,6 +70,9 @@ function formatLabel(value: string) {
     .replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
+/**
+ * Formata uma data válida para exibição local e preserva o texto quando inválida.
+ */
 function formatDate(value: string) {
   const date = new Date(value);
 
@@ -69,15 +84,24 @@ function formatDate(value: string) {
   }).format(date);
 }
 
+/**
+ * Identifica strings que seguem o formato de data e hora retornado pela API.
+ */
 function isDateValue(value: string) {
   return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(value);
 }
 
+/**
+ * Reconhece propriedades de imagem que contêm endereços HTTP ou HTTPS.
+ */
 function isImageField(key: string, value: string) {
   return /imagem|image|foto|photo/i.test(key) &&
     /^https?:\/\//i.test(value);
 }
 
+/**
+ * Exibe um valor simples com tratamento para vazio, booleano, número, link e imagem.
+ */
 function ScalarValue({ field, value }: { field: string; value: unknown }) {
   if (value === null || value === undefined || value === '') {
     return <span className="assistant-empty-value">Não informado</span>;
@@ -140,6 +164,9 @@ function ScalarValue({ field, value }: { field: string; value: unknown }) {
   return <strong className="assistant-value">{String(value)}</strong>;
 }
 
+/**
+ * Apresenta coleções de valores de forma estruturada e com profundidade controlada.
+ */
 function ArrayDisplay({
   label,
   items,
@@ -188,6 +215,9 @@ function ArrayDisplay({
   );
 }
 
+/**
+ * Organiza objetos de resposta em campos e seções legíveis para a pessoa usuária.
+ */
 function DataDisplay({
   data,
   label,
@@ -275,6 +305,9 @@ function DataDisplay({
   );
 }
 
+/**
+ * Gerencia a consulta ao assistente e mostra o resultado em um painel lateral.
+ */
 export function AssistantDrawer() {
   const { user } = useAuth();
   const [open, setOpen] = useState(false);
@@ -284,6 +317,9 @@ export function AssistantDrawer() {
 
   if (!user || user.role === 'operacional') return null;
 
+  /**
+   * Consulta a API pelo pedido ou item informado pela pessoa usuária.
+   */
   const search = async (kind: 'order' | 'item') => {
     if (!query.trim() || busy) return;
 
@@ -313,6 +349,9 @@ export function AssistantDrawer() {
     }
   };
 
+  /**
+   * Consulta os itens com menor cobertura no dashboard de estoque.
+   */
   const stockRisk = async () => {
     if (busy) return;
 

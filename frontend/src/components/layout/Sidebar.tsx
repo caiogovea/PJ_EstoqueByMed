@@ -1,9 +1,15 @@
+/**
+ * Renderiza a navegação principal e as ações da sessão, adaptadas ao perfil e à tela.
+ */
 import { useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import { ArrowLeftFromLine, ArrowRightFromLine, BookOpen, BarChart3, ClipboardList, FileClock, LayoutDashboard, Menu, X, Users, Warehouse, AlertTriangle } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { canDashboard, canManageStock, canUsers } from '../../utils/permissions';
 
+/**
+ * Define os destinos de navegação e os perfis que podem visualizá-los.
+ */
 const nav = [
   { label: 'Dashboard Estoque', to: '/dashboard-estoque', icon: LayoutDashboard, allow: (r: any) => canDashboard(r) },
   { label: 'Dashboard Geral', to: '/dashboard-geral', icon: BarChart3, allow: (r: any) => canDashboard(r) },
@@ -14,6 +20,9 @@ const nav = [
   { label: 'Usuários e auditoria', to: '/usuarios', icon: Users, allow: (r: any) => canUsers(r) },
   { label: 'Guia de uso', to: '/guia', icon: BookOpen, allow: () => true },
 ];
+/**
+ * Renderiza navegação responsiva, identidade do usuário e encerramento de sessão.
+ */
 export function Sidebar() {
   const { user, signOut } = useAuth();
   const [collapsed, setCollapsed] = useState(false);

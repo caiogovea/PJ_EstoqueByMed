@@ -1,3 +1,6 @@
+/**
+ * Processa a autenticação local e direciona a pessoa para a rota adequada ao seu perfil.
+ */
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
@@ -6,6 +9,9 @@ import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
 import { Button, Field, Input } from '../components/ui';
 
+/**
+ * Valida as credenciais, apresenta erros de autenticação e redireciona após o login.
+ */
 export function LoginPage() {
   const { user, loading, signIn } = useAuth();
   const { notify } = useToast();
@@ -16,6 +22,9 @@ export function LoginPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   if (!loading && user) return <Navigate to={user.role === 'operacional' ? '/estoque' : '/dashboard-estoque'} replace/>;
+  /**
+   * Envia as credenciais, informa falhas e navega após autenticação.
+   */
   const submit = async (event: FormEvent) => {
     event.preventDefault(); setBusy(true); setError('');
     try {

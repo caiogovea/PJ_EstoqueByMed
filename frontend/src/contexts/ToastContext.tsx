@@ -1,13 +1,32 @@
+/**
+ * Fornece notificações temporárias e acessíveis às páginas e componentes React.
+ */
 import { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import { CheckCircle2, Info, X, XCircle } from 'lucide-react';
 import type { ReactNode } from 'react';
 
+/**
+ * Limita notificações aos tons de sucesso, erro e informação.
+ */
 type ToastType = 'success' | 'error' | 'info';
+/**
+ * Define o conteúdo e a identidade de uma notificação temporária.
+ */
 type Toast = { id: number; type: ToastType; message: string };
+/**
+ * Compartilha a função de notificação pela árvore de componentes.
+ */
 const ToastContext = createContext<{ notify: (message: string, type?: ToastType) => void }>({ notify: () => undefined });
+/**
+ * Gera identificadores únicos para remover notificações individualmente.
+ */
 let counter = 0;
+/**
+ * Exibe notificações globais e remove cada mensagem após o tempo definido.
+ */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
+  /** Publica uma mensagem temporária e agenda sua remoção automática. */
   const notify = useCallback((message: string, type: ToastType = 'success') => {
     const id = ++counter;
     setToasts((current) => [...current, { id, type, message }]);
@@ -24,4 +43,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     </div>
   </ToastContext.Provider>;
 }
+/**
+ * Acessa a função global usada para publicar notificações.
+ */
 export const useToast = () => useContext(ToastContext);

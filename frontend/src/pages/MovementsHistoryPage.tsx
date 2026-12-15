@@ -1,3 +1,6 @@
+/**
+ * Consulta movimentações, aprovações de inventário e regras operacionais, incluindo estornos.
+ */
 import { useEffect, useMemo, useState } from 'react';
 import type { SyntheticEvent } from 'react';
 import { Check, ChevronLeft, ChevronRight, Eye, Pencil, Plus, RefreshCw, RotateCcw, Search, Settings2, X } from 'lucide-react';
@@ -8,18 +11,45 @@ import { canManageStock } from '../utils/permissions';
 import { brl, dateTime, humanize, number, statusTone } from '../utils/format';
 import { Badge, Button, EmptyState, Field, Input, LoadingState, Modal, PageHeader, Panel, SearchBox, Select, TableWrap, Textarea } from '../components/ui';
 
+/**
+ * Resume estruturas de itens e metadados para exibição nas tabelas.
+ */
 function jsonSummary(value:any){if(!value)return '—';if(Array.isArray(value))return value.map((x:any)=>`${x.codigo||x.sku||x.nome||'Item'} ${x.qtd!=null?`× ${x.qtd}`:x.qtd_contada!=null?`→ ${x.qtd_contada}`:''}`).join(' · ');if(typeof value==='object')return Object.entries(value).map(([k,v])=>`${k}: ${typeof v==='object'?JSON.stringify(v):v}`).join(' · ');return String(value);}
+/**
+ * Consulta o histórico e executa aprovações, rejeições, regras e estornos.
+ */
 export function MovementsHistoryPage(){
  const {user}=useAuth();const {notify}=useToast();const canEdit=canManageStock(user?.role);
  const [subtab,setSubtab]=useState<'movements'|'rules'>('movements');const [inventories,setInventories]=useState<any[]>([]);const [movements,setMovements]=useState<any[]>([]);const [rules,setRules]=useState<any[]>([]);const [loading,setLoading]=useState(true);const [page,setPage]=useState(0);const [totalPages,setTotalPages]=useState(0);const [search,setSearch]=useState('');const [tipo,setTipo]=useState('');const [pedido,setPedido]=useState('');const [barcode,setBarcode]=useState('');const [classeFilter,setClasseFilter]=useState('');const [selected,setSelected]=useState<any>(null);const [ruleModal,setRuleModal]=useState(false);const [editingRule,setEditingRule]=useState<any>(null);const [ruleForm,setRuleForm]=useState({tipo_movimentacao:'entrada',classe:'',descricao:'',config_json:'{}',ativa:true});const [rejecting,setRejecting]=useState<any>(null);const [rejectReason,setRejectReason]=useState('');const [reverse,setReverse]=useState<any>(null);const [reverseReason,setReverseReason]=useState('');const [saving,setSaving]=useState(false);
+ /**
+  * Atualiza inventários, página de movimentações e regras operacionais.
+  */
  const load=async(nextPage=page)=>{setLoading(true);try{const [inv,mov,rul]=await Promise.all([api.get('/api/v1/inventories'),api.get('/api/v1/movements',{params:{tipo:tipo||undefined,pedido_numero:pedido||undefined,barcode:barcode||undefined,page:nextPage,size:50}}),api.get('/api/v1/rules')]);setInventories(inv.data);setMovements(mov.data.content||[]);setTotalPages(mov.data.totalPages||0);setPage(mov.data.number||0);setRules(rul.data);}catch(e){notify(e instanceof Error?e.message:'Falha ao carregar histórico.','error');}finally{setLoading(false);}};
  useEffect(()=>{void load(0);},[]);
  const filtered=useMemo(()=>movements.filter((m)=>{const matchesSearch=!search||`${m.id} ${m.barcode||''} ${m.pedidoNumero||''} ${jsonSummary(m.itensJson)} ${m.classe||''} ${m.setorDestino||''}`.toLowerCase().includes(search.toLowerCase());const matchesType=!tipo||String(m.tipo||'').toLowerCase()===tipo.toLowerCase();const matchesClass=!classeFilter||String(m.classe||'')===classeFilter;return matchesSearch&&matchesType&&matchesClass;}),[movements,search,tipo,classeFilter]);
+ /**
+  * Solicita aprovação do inventário selecionado e atualiza os dados.
+  */
  const approve=async(id:number)=>{try{await api.post(`/api/v1/inventories/${id}/approve`);notify('Inventário aprovado.');await load();}catch(e){notify(e instanceof Error?e.message:'Falha ao aprovar inventário.','error');}};
+ /**
+  * Valida o motivo e registra a rejeição do inventário selecionado.
+  */
  const reject=async()=>{if(!rejecting)return;if(!rejectReason.trim()){notify('Informe o motivo da rejeição.','error');return;}setSaving(true);try{await api.post(`/api/v1/inventories/${rejecting.id}/reject`,{motivo:rejectReason});notify('Inventário rejeitado.');setRejecting(null);setRejectReason('');await load();}catch(e){notify(e instanceof Error?e.message:'Falha ao rejeitar inventário.','error');}finally{setSaving(false);}};
+ /**
+  * Valida o motivo e solicita o estorno da movimentação escolhida.
+  */
  const reverseMovement=async()=>{if(!reverse)return;if(!reverseReason.trim()){notify('Informe o motivo do estorno.','error');return;}setSaving(true);try{await api.post(`/api/v1/movements/${reverse.id}/reverse`,{motivo:reverseReason});notify('Movimentação estornada.');setReverse(null);setReverseReason('');await load();}catch(e){notify(e instanceof Error?e.message:'Falha ao estornar movimentação.','error');}finally{setSaving(false);}};
+ /**
+  * Preenche o formulário para criar ou editar uma regra operacional.
+  */
  const openRule=(rule?:any)=>{setEditingRule(rule||null);setRuleForm(rule?{tipo_movimentacao:rule.tipoMovimentacao||'',classe:rule.classe||'',descricao:rule.descricao||'',config_json:JSON.stringify(rule.configJson||{},null,2),ativa:Boolean(rule.ativa)}:{tipo_movimentacao:'entrada',classe:'',descricao:'',config_json:'{}',ativa:true});setRuleModal(true);};
+ /**
+  * Valida o JSON e salva a regra operacional atual.
+  */
  const saveRule=async(e?:SyntheticEvent)=>{e?.preventDefault();setSaving(true);try{let config_json;try{config_json=JSON.parse(ruleForm.config_json);}catch{throw new Error('O campo config_json precisa conter JSON válido.');}const payload={tipo_movimentacao:ruleForm.tipo_movimentacao,classe:ruleForm.classe||null,descricao:ruleForm.descricao||null,config_json,ativa:ruleForm.ativa};if(editingRule)await api.put(`/api/v1/rules/${editingRule.id}`,payload);else await api.post('/api/v1/rules',payload);notify(editingRule?'Regra atualizada.':'Regra criada.');setRuleModal(false);await load();}catch(e){notify(e instanceof Error?e.message:'Falha ao salvar regra.','error');}finally{setSaving(false);}};
+ /**
+  * Ativa ou desativa uma regra e atualiza a lista.
+  */
  const toggleRule=async(rule:any)=>{try{await api.patch(`/api/v1/rules/${rule.id}/active`,{ativa:!rule.ativa});notify(rule.ativa?'Regra desativada.':'Regra ativada.');await load();}catch(e){notify(e instanceof Error?e.message:'Falha ao alterar regra.','error');}};
  return <>
   <PageHeader title="Movimentações" description="Histórico de movimentações, inventários e regras operacionais." actions={<Button variant="secondary" onClick={()=>void load()} loading={loading}><RefreshCw size={15}/> Atualizar</Button>}/>

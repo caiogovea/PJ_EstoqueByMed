@@ -1,8 +1,17 @@
+/**
+ * Configura o cliente HTTP, a proteção CSRF, o tratamento de sessão expirada e os endpoints REST.
+ */
 import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios';
 import type { ApiErrorBody } from '../types';
 
+/**
+ * Permite configurar uma URL absoluta; vazio utiliza o proxy da mesma origem.
+ */
 const baseURL = import.meta.env.VITE_API_URL || '';
 
+/**
+ * Cliente Axios com cookies de sessão e conteúdo JSON por padrão.
+ */
 export const api = axios.create({
   baseURL,
   withCredentials: true,
@@ -15,10 +24,16 @@ let csrfToken: string | null = null;
 let csrfPromise: Promise<string> | null = null;
 let unauthorizedHandler: (() => void) | null = null;
 
+/**
+ * Registra a ação global a executar quando a API responder sessão expirada.
+ */
 export function setUnauthorizedHandler(handler: () => void) {
   unauthorizedHandler = handler;
 }
 
+/**
+ * Obtém e reutiliza o token CSRF antes de chamadas que alteram dados.
+ */
 export async function ensureCsrf(force = false): Promise<string> {
   if (!force && csrfToken) {
     return csrfToken;
@@ -39,6 +54,7 @@ export async function ensureCsrf(force = false): Promise<string> {
   return csrfPromise;
 }
 
+/** Acrescenta o token CSRF às requisições que alteram dados. */
 api.interceptors.request.use(async (config: InternalAxiosRequestConfig) => {
   const method = (config.method || 'get').toLowerCase();
 
@@ -50,6 +66,7 @@ api.interceptors.request.use(async (config: InternalAxiosRequestConfig) => {
   return config;
 });
 
+/** Normaliza erros da API e aciona a limpeza global quando a sessão expira. */
 api.interceptors.response.use(
   (response) => response,
   (error: AxiosError<ApiErrorBody>) => {
@@ -79,6 +96,9 @@ api.interceptors.response.use(
   },
 );
 
+/**
+ * Agrupa as chamadas de consulta de sessão, login e logout.
+ */
 export const authApi = {
   me: () => api.get('/api/v1/auth/me'),
 
@@ -93,6 +113,9 @@ export const authApi = {
   },
 };
 
+/**
+ * Centraliza os caminhos REST usados pelas telas.
+ */
 export const endpoints = {
   categories: '/api/v1/categories',
   items: '/api/v1/items',
