@@ -3,12 +3,10 @@ package br.com.bymed.logistica.dashboard.imports;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import br.com.bymed.logistica.item.Item;
 import br.com.bymed.logistica.item.ItemRepository;
 import br.com.bymed.logistica.lot.*;
 import br.com.bymed.logistica.occurrence.Occurrence;
 import br.com.bymed.logistica.occurrence.OccurrenceRepository;
-import br.com.bymed.logistica.product.Product;
 import br.com.bymed.logistica.product.ProductRepository;
 import org.springframework.stereotype.Service;
 import java.math.*;
@@ -71,33 +69,50 @@ public class DashboardSnapshotAnalyticsService {
     /** Historical rows stay in the immutable imported snapshot. Rows created after activation
      * come from the application's operational tables; inventory and catalog are live state. */
     private void appendOperationalRows(ObjectNode payload, LocalDateTime cutoff) {
-        salesRepository.findAll().stream().filter(x -> after(x.createdAt, cutoff)).forEach(x -> append(payload,"LotesVenda", map(
+        Map<String, Map<String, Integer>> indexes = new HashMap<>();
+        indexes.put("LotesVenda", index(payload, "LotesVenda"));
+        indexes.put("LotesReenvio", index(payload, "LotesReenvio"));
+        indexes.put("LotesTransferencia", index(payload, "LotesTransferencia"));
+        indexes.put("Ocorrencias", index(payload, "Ocorrencias"));
+
+        List<SaleLot> sales = cutoff == null ? salesRepository.findAll() : salesRepository.findByCreatedAtAfter(cutoff);
+        sales.forEach(x -> append(payload,"LotesVenda", map(
             "id",x.id,"barcode",x.barcode,"pedidos_json",x.pedidosJson,"itens_json",x.itensJson,"status",x.status,
-            "created_at",x.createdAt,"bipado_at",x.bipadoAt,"pedidos_meta",x.pedidosMeta)));
-        reshipmentRepository.findAll().stream().filter(x -> after(x.createdAt, cutoff)).forEach(x -> append(payload,"LotesReenvio", map(
+            "created_at",x.createdAt,"bipado_at",x.bipadoAt,"pedidos_meta",x.pedidosMeta), indexes.get("LotesVenda")));
+        List<ReshipmentLot> reships = cutoff == null ? reshipmentRepository.findAll() : reshipmentRepository.findByCreatedAtAfter(cutoff);
+        reships.forEach(x -> append(payload,"LotesReenvio", map(
             "id",x.id,"barcode",x.barcode,"pedido_numero",x.pedidoNumero,"itens_json",x.itensJson,"status",x.status,
-            "created_at",x.createdAt,"bipado_at",x.bipadoAt)));
-        transferRepository.findAll().stream().filter(x -> after(x.createdAt, cutoff)).forEach(x -> append(payload,"LotesTransferencia", map(
+            "created_at",x.createdAt,"bipado_at",x.bipadoAt), indexes.get("LotesReenvio")));
+        List<TransferLot> transfers = cutoff == null ? transferRepository.findAll() : transferRepository.findByCreatedAtAfter(cutoff);
+        transfers.forEach(x -> append(payload,"LotesTransferencia", map(
             "id",x.id,"barcode",x.barcode,"itens_json",x.itensJson,"setor_destino",x.setorDestino,"status",x.status,
-            "created_at",x.createdAt,"bipado_at",x.bipadoAt)));
-        occurrenceRepository.findAll().stream().filter(x -> after(x.createdAt, cutoff)).forEach(x -> append(payload,"Ocorrencias", map(
+            "created_at",x.createdAt,"bipado_at",x.bipadoAt), indexes.get("LotesTransferencia")));
+        List<Occurrence> occurrences = cutoff == null ? occurrenceRepository.findAll() : occurrenceRepository.findByCreatedAtAfter(cutoff);
+        occurrences.forEach(x -> append(payload,"Ocorrencias", map(
             "id",x.id,"pedido_numero",x.pedidoNumero,"produto",x.produto,"tipo",x.tipo,"descricao",x.descricao,
             "precisa_devolucao",x.precisaDevolucao,"custo_devolucao",x.custoDevolucao,"codigo_reenvio",x.codigoReenvio,
-            "custo_reenvio",x.custoReenvio,"status",x.status,"sla_dias",x.slaDias,"created_at",x.createdAt,"concluida_at",x.concluidaAt)));
+            "custo_reenvio",x.custoReenvio,"status",x.status,"sla_dias",x.slaDias,"created_at",x.createdAt,"concluida_at",x.concluidaAt), indexes.get("Ocorrencias")));
         var items=mapper.createArrayNode();
-        for(Item x:itemRepository.findByAtivoTrue()) items.add(mapper.valueToTree(map("id",x.id,"nome",x.nome,"codigo_interno",x.codigoInterno,
-            "estoque_minimo",x.estoqueMinimo,"qtd_estoque",x.quantidadeEstoque,"qtd_reservada",x.quantidadeReservada,
-            "limite_critico_pct",x.limiteCriticoPct,"limite_bom_pct",x.limiteBomPct,"ativo",x.ativo)));
+        for(ItemRepository.DashboardRow x:itemRepository.findDashboardRowsByAtivoTrue()) items.add(mapper.valueToTree(map("id",x.getId(),"nome",x.getNome(),"codigo_interno",x.getCodigoInterno(),
+            "estoque_minimo",x.getEstoqueMinimo(),"qtd_estoque",x.getQuantidadeEstoque(),"qtd_reservada",x.getQuantidadeReservada(),
+            "limite_critico_pct",x.getLimiteCriticoPct(),"limite_bom_pct",x.getLimiteBomPct(),"ativo",x.getAtivo())));
         payload.set("Itens",items);
         var products=mapper.createArrayNode();
-        for(Product x:productRepository.findByAtivoTrue()) products.add(mapper.valueToTree(map("id",x.id,"nome",x.nome,"sku_ecommerce",x.skuEcommerce,"ativo",x.ativo)));
+        for(ProductRepository.DashboardRow x:productRepository.findDashboardRowsByAtivoTrue()) products.add(mapper.valueToTree(map("id",x.getId(),"nome",x.getNome(),"sku_ecommerce",x.getSkuEcommerce(),"ativo",x.getAtivo())));
         payload.set("Produtos",products);
     }
-    private boolean after(LocalDateTime createdAt, LocalDateTime cutoff) { return createdAt != null && (cutoff == null || createdAt.isAfter(cutoff)); }
     private Map<String,Object> map(Object... pairs) { Map<String,Object> out=new LinkedHashMap<>(); for(int i=0;i<pairs.length;i+=2) { Object value=pairs[i+1]; out.put((String)pairs[i],value instanceof LocalDateTime date?date.toString():value); } return out; }
-    private void append(ObjectNode payload,String sheet,Map<String,Object> row) {
+    private Map<String,Integer> index(ObjectNode payload,String sheet) {
+        Map<String,Integer> positions=new HashMap<>();
+        var rows=payload.withArray(sheet);
+        for(int i=0;i<rows.size();i++) positions.putIfAbsent(identity(rows.get(i)),i);
+        return positions;
+    }
+    private void append(ObjectNode payload,String sheet,Map<String,Object> row,Map<String,Integer> positions) {
         JsonNode incoming=mapper.valueToTree(row);var rows=payload.withArray(sheet);String key=identity(incoming);
-        for(int i=0;i<rows.size();i++) if(identity(rows.get(i)).equals(key)){rows.set(i,incoming);return;}
+        Integer position=positions.get(key);
+        if(position!=null){rows.set(position,incoming);return;}
+        positions.put(key,rows.size());
         rows.add(incoming);
     }
     private String identity(JsonNode row) { String id=val(row,"id");if(!id.isBlank())return "id:"+id;String barcode=val(row,"barcode");return barcode.isBlank()?"row:"+row:"barcode:"+barcode; }

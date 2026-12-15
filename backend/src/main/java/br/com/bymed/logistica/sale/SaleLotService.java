@@ -86,6 +86,30 @@ public class SaleLotService {
         Set<String> pedidosJaImportados = new HashSet<>(saleLotRepository.findAllImportedOrderNumbers());
         Set<String> linhasProcessadas = new HashSet<>();
 
+        Set<String> skusParaResolver = new HashSet<>();
+        for (JsonNode row : request.rows()) {
+            String situacao = text(row, "situacao", "Situação", "Situacao").toLowerCase(Locale.ROOT);
+            if (situacao.contains("cancel") || situacao.contains("exclu")) continue;
+            String sku = normalizarSku(text(row, "sku", "SKU", "codigo", "Código (SKU)", "Codigo (SKU)"));
+            if (!sku.isBlank()) skusParaResolver.add(sku);
+        }
+        Map<String, Product> produtosPorSku = new HashMap<>();
+        if (!skusParaResolver.isEmpty()) {
+            productRepository.findBySkuEcommerceIn(skusParaResolver)
+                .forEach(product -> produtosPorSku.put(product.skuEcommerce, product));
+        }
+        Set<String> codigosParaResolver = new HashSet<>(skusParaResolver);
+        for (Product product : produtosPorSku.values()) {
+            if (product.codigoEstoque != null && !product.codigoEstoque.isBlank()) codigosParaResolver.add(product.codigoEstoque);
+            collectComponentCodes(codigosParaResolver, product.componentesJson);
+            collectComponentCodes(codigosParaResolver, product.montagemJson);
+        }
+        Map<String, Item> itensPorCodigo = new HashMap<>();
+        if (!codigosParaResolver.isEmpty()) {
+            itemRepository.findByCodigoInternoIn(codigosParaResolver)
+                .forEach(item -> itensPorCodigo.put(item.codigoInterno, item));
+        }
+
         for (JsonNode row : request.rows()) {
             String situacao = text(row, "situacao", "Situação", "Situacao").toLowerCase(Locale.ROOT);
             if (situacao.contains("cancel") || situacao.contains("exclu")) { ignorados++; continue; }
@@ -109,7 +133,7 @@ public class SaleLotService {
                 continue;
             }
 
-            List<ObjectNode> expandidas = expandirProduto(sku, quantidade, true);
+            List<ObjectNode> expandidas = expandirProduto(sku, quantidade, true, produtosPorSku, itensPorCodigo);
             if (expandidas.isEmpty()) {
                 Map<String, Object> erro = new LinkedHashMap<>();
                 erro.put("sku", sku);
@@ -413,17 +437,23 @@ public class SaleLotService {
         return Map.of("success", true, "barcode", barcode, "status", lote.status);
     }
 
-    private List<ObjectNode> expandirProduto(String sku, BigDecimal quantidade, boolean incluirMontagem) {
+    private List<ObjectNode> expandirProduto(
+        String sku,
+        BigDecimal quantidade,
+        boolean incluirMontagem,
+        Map<String, Product> produtosPorSku,
+        Map<String, Item> itensPorCodigo
+    ) {
         List<ObjectNode> linhas = new ArrayList<>();
-        Product produto = productRepository.findBySkuEcommerce(sku).orElse(null);
+        Product produto = produtosPorSku.get(sku);
         if (produto != null && Boolean.TRUE.equals(produto.composto)) {
-            adicionarComponentes(linhas, produto.componentesJson, quantidade, "componente");
-            if (incluirMontagem) adicionarComponentes(linhas, produto.montagemJson, quantidade, "montagem");
+            adicionarComponentes(linhas, produto.componentesJson, quantidade, "componente", itensPorCodigo);
+            if (incluirMontagem) adicionarComponentes(linhas, produto.montagemJson, quantidade, "montagem", itensPorCodigo);
             return linhas;
         }
         Item item = (produto != null && produto.codigoEstoque != null)
-            ? itemRepository.findByCodigoInterno(produto.codigoEstoque).orElse(null) : null;
-        if (item == null) item = itemRepository.findByCodigoInterno(sku).orElse(null);
+            ? itensPorCodigo.get(produto.codigoEstoque) : null;
+        if (item == null) item = itensPorCodigo.get(sku);
         if (item == null && produto != null) {
             List<Item> encontrados = itemRepository.pesquisar(produto.nome);
             if (encontrados.size() == 1) item = encontrados.get(0);
@@ -432,15 +462,23 @@ public class SaleLotService {
         return linhas;
     }
 
-    private void adicionarComponentes(List<ObjectNode> destino, JsonNode componentes, BigDecimal quantidadeProduto, String tipo) {
+    private void adicionarComponentes(List<ObjectNode> destino, JsonNode componentes, BigDecimal quantidadeProduto, String tipo, Map<String, Item> itensPorCodigo) {
         if (componentes == null || !componentes.isArray()) return;
         for (JsonNode componente : componentes) {
             String codigo = text(componente, "codigo", "codigo_interno");
             if (codigo.isBlank()) continue;
-            Item item = itemRepository.findByCodigoInterno(codigo).orElse(null);
+            Item item = itensPorCodigo.get(codigo);
             if (item == null) continue;
             BigDecimal qtdComponente = componente.hasNonNull("qtd") ? componente.path("qtd").decimalValue() : BigDecimal.ONE;
             destino.add(criarLinha(item, quantidadeProduto.multiply(qtdComponente), tipo));
+        }
+    }
+
+    private void collectComponentCodes(Set<String> destination, JsonNode components) {
+        if (components == null || !components.isArray()) return;
+        for (JsonNode component : components) {
+            String code = text(component, "codigo", "codigo_interno");
+            if (!code.isBlank()) destination.add(code);
         }
     }
 
