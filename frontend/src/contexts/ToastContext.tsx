@@ -19,7 +19,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     <div className="toast-stack" aria-live="polite">
       {toasts.map((toast) => <div className={`toast toast-${toast.type}`} key={toast.id}>
         {toast.type === 'success' ? <CheckCircle2 size={18}/> : toast.type === 'error' ? <XCircle size={18}/> : <Info size={18}/>}
-        <span>{toast.message}</span><button className="icon-button" onClick={() => setToasts((items) => items.filter((item) => item.id !== toast.id))}><X size={15}/></button>
+        <span>{toast.message}</span><button type="button" className="icon-button" aria-label="Dispensar notificação" onClick={() => setToasts((items) => items.filter((item) => item.id !== toast.id))}><X size={15}/></button>
       </div>)}
     </div>
   </ToastContext.Provider>;

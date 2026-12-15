@@ -11,6 +11,9 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
+/**
+ * Define as consultas de persistência do domínio de `Item`.
+ */
 public interface ItemRepository extends JpaRepository<Item, Long> {
 
     @EntityGraph(attributePaths = "categoria")

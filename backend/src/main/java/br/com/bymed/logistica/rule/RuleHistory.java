@@ -6,6 +6,9 @@ import org.hibernate.type.SqlTypes;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.time.LocalDateTime;
 
+/**
+ * Encapsula os dados e o comportamento de `RuleHistory` no domínio da aplicação.
+ */
 @Entity
 @Table(name = "historico_regras")
 public class RuleHistory {

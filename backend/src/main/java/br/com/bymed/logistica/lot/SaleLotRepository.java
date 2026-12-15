@@ -10,6 +10,9 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
+/**
+ * Define as consultas de persistência do domínio de `SaleLot`.
+ */
 public interface SaleLotRepository extends JpaRepository<SaleLot, Long> {
     Optional<SaleLot> findByBarcode(String barcode);
 

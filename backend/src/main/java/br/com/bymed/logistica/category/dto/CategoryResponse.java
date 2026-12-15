@@ -3,6 +3,9 @@ package br.com.bymed.logistica.category.dto;
 
 import br.com.bymed.logistica.category.Category;
 
+/**
+ * Representa os dados de saída da operação de `Category`.
+ */
 public record CategoryResponse(
 
     Long id,

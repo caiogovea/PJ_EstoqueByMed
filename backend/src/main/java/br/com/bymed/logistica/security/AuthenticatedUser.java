@@ -11,6 +11,9 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Encapsula os dados e o comportamento de `AuthenticatedUser` no domínio da aplicação.
+ */
 public class AuthenticatedUser implements OidcUser {
 
     private final OidcUser oidcUser;

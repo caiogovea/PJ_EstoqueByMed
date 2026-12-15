@@ -4,6 +4,9 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
+/**
+ * Expõe os endpoints REST de `AuditLog` e encaminha as operações para os serviços da aplicação.
+ */
 @RestController
 @RequestMapping("/api/v1/audit-logs")
 @PreAuthorize("hasRole('ADMINISTRADOR')")

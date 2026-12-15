@@ -22,6 +22,9 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.*;
 
+/**
+ * Implementa as regras de negócio relacionadas a `Movement`.
+ */
 @Service
 public class MovementService {
 

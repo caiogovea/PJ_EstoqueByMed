@@ -7,6 +7,9 @@ import jakarta.validation.constraints.NotBlank;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
+/**
+ * Representa os dados de entrada recebidos para a operação de `NFEntry`.
+ */
 public record NFEntryRequest(
         @NotNull(message = "Item obrigatório.")
         Long itemId,

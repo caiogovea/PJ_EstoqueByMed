@@ -1,5 +1,8 @@
 package br.com.bymed.logistica.audit;
 
+/**
+ * Encapsula os dados e o comportamento de `AuditActions` no domínio da aplicação.
+ */
 public final class AuditActions {
     private AuditActions() {}
 

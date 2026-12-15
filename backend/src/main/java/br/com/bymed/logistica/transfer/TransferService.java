@@ -23,6 +23,9 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.*;
 
+/**
+ * Implementa as regras de negócio relacionadas a `Transfer`.
+ */
 @Service
 public class TransferService {
 

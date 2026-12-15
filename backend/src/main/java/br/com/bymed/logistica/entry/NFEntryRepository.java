@@ -10,6 +10,9 @@ import org.springframework.data.repository.query.Param;
 import java.util.List;
 import java.util.Optional;
 
+/**
+ * Define as consultas de persistência do domínio de `NFEntry`.
+ */
 public interface NFEntryRepository extends JpaRepository<NFEntry, Long> {
     @Override
     @EntityGraph(attributePaths = "item")

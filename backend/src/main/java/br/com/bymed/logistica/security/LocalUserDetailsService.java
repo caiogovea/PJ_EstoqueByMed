@@ -6,6 +6,9 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 
+/**
+ * Implementa as regras de negócio relacionadas a `LocalUserDetails`.
+ */
 @Service
 public class LocalUserDetailsService implements UserDetailsService {
 

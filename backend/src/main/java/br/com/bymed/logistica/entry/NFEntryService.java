@@ -19,6 +19,9 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Implementa as regras de negócio relacionadas a `NFEntry`.
+ */
 @Service
 public class NFEntryService {
 
@@ -172,5 +175,8 @@ public class NFEntryService {
 
     private BigDecimal valorOuZero(BigDecimal valor) { return valor != null ? valor : BigDecimal.ZERO; }
 
+    /**
+     * Transporta os dados de `ItemMovement` como um valor imutável.
+     */
     private record ItemMovement(Long item_id, String codigo, String nome, BigDecimal qtd) {}
 }

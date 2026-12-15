@@ -17,6 +17,9 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 
+/**
+ * Implementa as regras de negócio relacionadas a `User`.
+ */
 @Service
 public class UserService {
 

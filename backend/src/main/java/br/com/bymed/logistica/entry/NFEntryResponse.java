@@ -4,6 +4,9 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
+/**
+ * Representa os dados de saída da operação de `NFEntry`.
+ */
 public record NFEntryResponse(
         Long id,
         Long itemId,

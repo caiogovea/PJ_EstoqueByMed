@@ -4,6 +4,9 @@ import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
+/**
+ * Encapsula os dados e o comportamento de `Occurrence` no domínio da aplicação.
+ */
 @Entity
 @Table(name = "ocorrencias")
 public class Occurrence {

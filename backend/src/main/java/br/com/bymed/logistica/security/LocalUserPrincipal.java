@@ -8,6 +8,9 @@ import org.springframework.security.core.userdetails.UserDetails;
 import java.util.Collection;
 import java.util.List;
 
+/**
+ * Encapsula os dados e o comportamento de `LocalUserPrincipal` no domínio da aplicação.
+ */
 public class LocalUserPrincipal implements UserDetails {
 
     private final UserAccount account;

@@ -10,7 +10,11 @@ import br.com.bymed.logistica.item.ItemController;
 import br.com.bymed.logistica.dashboard.DashboardAnalyticsService;
 import br.com.bymed.logistica.dashboard.DashboardController;
 import br.com.bymed.logistica.dashboard.DashboardService;
+import br.com.bymed.logistica.dashboard.imports.DashboardImportController;
+import br.com.bymed.logistica.dashboard.imports.DashboardImportService;
+import br.com.bymed.logistica.dashboard.imports.DashboardSnapshotAnalyticsService;
 import br.com.bymed.logistica.item.ItemService;
+import br.com.bymed.logistica.item.ItemImportService;
 import br.com.bymed.logistica.sale.SaleLotController;
 import br.com.bymed.logistica.sale.SaleLotService;
 import br.com.bymed.logistica.security.CurrentUserContext;
@@ -39,11 +43,15 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+/**
+ * Verifica o comportamento de `SecurityAccessControlTest` e protege os fluxos cobertos por esta suíte.
+ */
 @WebMvcTest(controllers = {
     SaleLotController.class,
     CategoryController.class,
     ItemController.class,
-    DashboardController.class
+    DashboardController.class,
+    DashboardImportController.class
 })
 @Import({
     SecurityConfig.class,
@@ -58,8 +66,11 @@ class SecurityAccessControlTest {
     @MockitoBean private SaleLotService saleLotService;
     @MockitoBean private CategoryService categoryService;
     @MockitoBean private ItemService itemService;
+    @MockitoBean private ItemImportService itemImportService;
     @MockitoBean private DashboardService dashboardService;
     @MockitoBean private DashboardAnalyticsService dashboardAnalyticsService;
+    @MockitoBean private DashboardSnapshotAnalyticsService dashboardSnapshotAnalyticsService;
+    @MockitoBean private DashboardImportService dashboardImportService;
 
     private LocalUserPrincipal principal(Long id, String nome, UserRole role) {
         UserAccount account = new UserAccount();
@@ -142,5 +153,25 @@ class SecurityAccessControlTest {
         mockMvc.perform(get("/api/v1/dashboard/stock")
                 .with(user(principal(11L, "Operador", UserRole.OPERACIONAL))))
             .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void somenteGestaoAutorizadaPodeSolicitarPreviaDaImportacao() throws Exception {
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/api/v1/dashboard-imports/preview")
+                .file("file", "not-a-workbook".getBytes())
+                .with(user(principal(12L, "Gestor", UserRole.GESTOR)))
+                .with(csrf()))
+            .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void administradorPodeSolicitarPreviaDaImportacao() throws Exception {
+        when(dashboardImportService.preview(any())).thenReturn(Map.of("status", "FAILED", "preview", Map.of("valid", false)));
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/api/v1/dashboard-imports/preview")
+                .file("file", "not-a-workbook".getBytes())
+                .with(user(principal(1L, "Admin", UserRole.ADMINISTRADOR)))
+                .with(csrf()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.status").value("FAILED"));
     }
 }

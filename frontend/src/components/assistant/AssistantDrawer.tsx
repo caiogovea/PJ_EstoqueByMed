@@ -1,5 +1,5 @@
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   Bot,
   Search,
@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { api } from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
-import { Button, Input } from '../ui';
+import { Button, Input, useDialogFocus } from '../ui';
 
 type UnknownRecord = Record<string, unknown>;
 
@@ -339,6 +339,8 @@ export function AssistantDrawer() {
   };
 
   const isError = isRecord(answer) && typeof answer.error === 'string';
+  const dialogRef = useRef<HTMLElement>(null);
+  useDialogFocus(dialogRef, () => setOpen(false), open);
 
   return (
     <>
@@ -353,11 +355,11 @@ export function AssistantDrawer() {
             if (event.target === event.currentTarget) setOpen(false);
           }}
         >
-          <aside className="assistant-drawer">
+          <aside ref={dialogRef} tabIndex={-1} className="assistant-drawer" role="dialog" aria-modal="true" aria-labelledby="assistant-dialog-title">
             <div className="drawer-head">
               <div>
                 <span className="eyebrow">BYMED INTELIGÊNCIA OPERACIONAL</span>
-                <h2><Bot size={20} /> Assistente</h2>
+                <h2 id="assistant-dialog-title"><Bot size={20} /> Assistente</h2>
                 <p>Consultas rápidas nos dados atuais da API.</p>
               </div>
 
@@ -371,10 +373,11 @@ export function AssistantDrawer() {
             </div>
 
             <div className="assistant-search">
-              <label>Pedido ou código / SKU</label>
+              <label htmlFor="assistant-query">Pedido ou código / SKU</label>
 
               <div className="inline-input">
                 <Input
+                  id="assistant-query"
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
                   placeholder="Ex.: 266819 ou CNBLK"

@@ -9,6 +9,9 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import java.util.List;
 import java.util.Optional;
 
+/**
+ * Define as consultas de persistência do domínio de `Inventory`.
+ */
 public interface InventoryRepository extends JpaRepository<Inventory, Long> {
     List<Inventory> findAllByOrderByCreatedAtDesc();
     List<Inventory> findByStatusIgnoreCaseOrderByCreatedAtDesc(String status);

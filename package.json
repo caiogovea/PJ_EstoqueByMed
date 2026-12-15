@@ -1,0 +1,8 @@
+{
+  "devDependencies": {
+    "@playwright/test": "^1.65.2"
+  },
+  "scripts": {
+    "audit:screenshots": "playwright test --config playwright.config.mjs"
+  }
+}

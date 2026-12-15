@@ -5,6 +5,9 @@ import jakarta.persistence.*;
 
 import java.time.LocalDateTime;
 
+/**
+ * Encapsula os dados e o comportamento de `Category` no domínio da aplicação.
+ */
 @Entity
 @Table(
     name = "categorias",
@@ -43,6 +46,17 @@ public class Category {
     private LocalDateTime deletedAt;
 
     protected Category() {
+    }
+
+    public static Category novaCategoria(
+        String nome,
+        String digitos,
+        String createdBy
+    ) {
+        Category categoria = new Category();
+        categoria.update(nome, digitos, "#e8ea19");
+        categoria.setCreatedBy(createdBy);
+        return categoria;
     }
 
     @PrePersist

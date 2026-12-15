@@ -12,6 +12,9 @@ import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 
 import org.springframework.stereotype.Service;
 
+/**
+ * Implementa as regras de negócio relacionadas a `WorkspaceOidcUser`.
+ */
 @Service
 public class WorkspaceOidcUserService extends OidcUserService {
 

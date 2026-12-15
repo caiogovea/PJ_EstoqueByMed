@@ -11,6 +11,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.util.List;
 
+/**
+ * Implementa as regras de negócio relacionadas a `Dashboard`.
+ */
 @Service
 public class DashboardService {
     private final ItemRepository itemRepository;

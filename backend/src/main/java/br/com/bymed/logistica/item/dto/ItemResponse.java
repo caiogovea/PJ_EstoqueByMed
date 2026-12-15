@@ -4,6 +4,9 @@ import br.com.bymed.logistica.item.Item;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
+/**
+ * Representa os dados de saída da operação de `Item`.
+ */
 public record ItemResponse(
     Long id,
     String nome,

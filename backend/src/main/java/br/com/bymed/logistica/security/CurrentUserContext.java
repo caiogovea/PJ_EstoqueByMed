@@ -11,6 +11,9 @@ import org.springframework.web.server.ResponseStatusException;
 import java.util.List;
 import java.util.Optional;
 
+/**
+ * Encapsula os dados e o comportamento de `CurrentUserContext` no domínio da aplicação.
+ */
 @Component
 public class CurrentUserContext {
 
@@ -86,6 +89,9 @@ public class CurrentUserContext {
             .orElse(false);
     }
 
+    /**
+     * Transporta os dados de `Identity` como um valor imutável.
+     */
     public record Identity(
         Long userId,
         String nome,

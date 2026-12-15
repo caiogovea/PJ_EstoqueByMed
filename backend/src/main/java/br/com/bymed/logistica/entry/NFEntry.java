@@ -6,6 +6,9 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
+/**
+ * Encapsula os dados e o comportamento de `NFEntry` no domínio da aplicação.
+ */
 @Entity
 @Table(name = "entradas_nf")
 public class NFEntry {

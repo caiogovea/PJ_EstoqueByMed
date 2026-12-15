@@ -14,6 +14,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
+/**
+ * Implementa as regras de negócio relacionadas a `Product`.
+ */
 @Service
 public class ProductService {
 

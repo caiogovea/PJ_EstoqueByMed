@@ -4,6 +4,9 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
+/**
+ * Representa os dados de saída da operação de `Dashboard`.
+ */
 public record DashboardResponse(
     long totalItens,
     long totalProdutos,
@@ -15,6 +18,9 @@ public record DashboardResponse(
     BigDecimal estoqueDefeituoso,
     List<MovementSummary> movimentacoesRecentes
 ) {
+    /**
+     * Transporta os dados de `MovementSummary` como um valor imutável.
+     */
     public record MovementSummary(
         Long id,
         String tipo,

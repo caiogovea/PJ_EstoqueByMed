@@ -6,6 +6,9 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 import java.time.LocalDateTime;
 
+/**
+ * Encapsula os dados e o comportamento de `MovementRule` no domínio da aplicação.
+ */
 @Entity
 @Table(name = "regras")
 public class MovementRule {

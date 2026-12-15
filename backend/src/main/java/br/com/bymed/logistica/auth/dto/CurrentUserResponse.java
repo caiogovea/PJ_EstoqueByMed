@@ -3,6 +3,9 @@ package br.com.bymed.logistica.auth.dto;
 
 import br.com.bymed.logistica.user.UserAccount;
 
+/**
+ * Representa os dados de saída da operação de `CurrentUser`.
+ */
 public record CurrentUserResponse(
 
     Long id,

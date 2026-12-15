@@ -8,6 +8,9 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
+/**
+ * Expõe os endpoints REST de `Product` e encaminha as operações para os serviços da aplicação.
+ */
 @RestController
 @RequestMapping("/api/v1/products")
 public class ProductController {

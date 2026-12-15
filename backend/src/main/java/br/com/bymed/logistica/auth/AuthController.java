@@ -24,6 +24,9 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Map;
 
+/**
+ * Expõe os endpoints REST de `Auth` e encaminha as operações para os serviços da aplicação.
+ */
 @RestController
 @RequestMapping("/api/v1/auth")
 public class AuthController {

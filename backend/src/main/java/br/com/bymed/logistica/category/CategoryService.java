@@ -15,6 +15,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
+/**
+ * Implementa as regras de negócio relacionadas a `Category`.
+ */
 @Service
 public class CategoryService {
 

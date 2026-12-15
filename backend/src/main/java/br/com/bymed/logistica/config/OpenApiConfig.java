@@ -6,6 +6,9 @@ import io.swagger.v3.oas.models.info.Info;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+/**
+ * Configura os componentes e integrações relacionados a `OpenApiConfig`.
+ */
 @Configuration
 public class OpenApiConfig {
     @Bean

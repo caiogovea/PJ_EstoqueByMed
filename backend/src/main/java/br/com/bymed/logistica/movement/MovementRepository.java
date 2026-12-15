@@ -8,7 +8,16 @@ import org.springframework.data.repository.query.Param;
 import java.util.List;
 import java.util.Optional;
 
+/**
+ * Define as consultas de persistência do domínio de `Movement`.
+ */
 public interface MovementRepository extends JpaRepository<Movement, Long> {
+    List<Movement> findByCreatedAtGreaterThanEqual(java.time.LocalDateTime data);
+    List<Movement> findByCreatedAtGreaterThanEqualAndCreatedAtLessThan(
+        java.time.LocalDateTime inicio,
+        java.time.LocalDateTime fim
+    );
+
     List<Movement> findTop10ByEstornadaFalseOrderByCreatedAtDesc();
     List<Movement> findByEstornadaFalseOrderByCreatedAtDesc();
     List<Movement> findByTipoOrderByCreatedAtDesc(String tipo);

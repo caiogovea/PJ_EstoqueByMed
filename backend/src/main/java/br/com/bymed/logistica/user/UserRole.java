@@ -1,6 +1,9 @@
 
 package br.com.bymed.logistica.user;
 
+/**
+ * Enumera os valores permitidos para `UserRole`.
+ */
 public enum UserRole {
 
     ADMINISTRADOR,

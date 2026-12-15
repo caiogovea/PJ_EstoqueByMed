@@ -13,6 +13,9 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Map;
 
+/**
+ * Centraliza o tratamento de `GlobalExceptionHandler` na aplicação.
+ */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 

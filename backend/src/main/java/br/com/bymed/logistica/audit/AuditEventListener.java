@@ -3,6 +3,9 @@ package br.com.bymed.logistica.audit;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
+/**
+ * Encapsula os dados e o comportamento de `AuditEventListener` no domínio da aplicação.
+ */
 @Component
 public class AuditEventListener {
 

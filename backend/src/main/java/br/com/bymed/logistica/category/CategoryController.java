@@ -12,6 +12,9 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Expõe os endpoints REST de `Category` e encaminha as operações para os serviços da aplicação.
+ */
 @RestController
 @RequestMapping("/api/v1/categories")
 public class CategoryController {

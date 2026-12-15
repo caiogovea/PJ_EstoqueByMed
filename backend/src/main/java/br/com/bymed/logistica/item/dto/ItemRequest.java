@@ -6,6 +6,9 @@ import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 
+/**
+ * Representa os dados de entrada recebidos para a operação de `Item`.
+ */
 public record ItemRequest(
     @Size(max = 200, message = "O nome deve ter no máximo 200 caracteres.")
     String nome,

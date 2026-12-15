@@ -8,6 +8,9 @@ import java.time.Instant;
 import java.util.Locale;
 import java.util.concurrent.ConcurrentHashMap;
 
+/**
+ * Implementa as regras de negócio relacionadas a `LoginAttempt`.
+ */
 @Service
 public class LoginAttemptService {
 
@@ -57,5 +60,8 @@ public class LoginAttemptService {
         return cleanEmail + "|" + cleanIp;
     }
 
+    /**
+     * Transporta os dados de `AttemptWindow` como um valor imutável.
+     */
     private record AttemptWindow(int count, long firstAttemptEpoch) {}
 }

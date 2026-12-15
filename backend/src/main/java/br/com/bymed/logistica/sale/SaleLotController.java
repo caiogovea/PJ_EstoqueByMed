@@ -9,6 +9,9 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Expõe os endpoints REST de `SaleLot` e encaminha as operações para os serviços da aplicação.
+ */
 @RestController
 @RequestMapping("/api/v1/sales")
 public class SaleLotController {

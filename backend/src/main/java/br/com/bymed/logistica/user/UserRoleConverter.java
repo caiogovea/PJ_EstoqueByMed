@@ -4,6 +4,9 @@ package br.com.bymed.logistica.user;
 import jakarta.persistence.AttributeConverter;
 import jakarta.persistence.Converter;
 
+/**
+ * Encapsula os dados e o comportamento de `UserRoleConverter` no domínio da aplicação.
+ */
 @Converter
 public class UserRoleConverter
         implements AttributeConverter<UserRole, String> {

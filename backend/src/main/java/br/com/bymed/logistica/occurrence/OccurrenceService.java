@@ -13,6 +13,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
+/**
+ * Implementa as regras de negócio relacionadas a `Occurrence`.
+ */
 @Service
 public class OccurrenceService {
     private final OccurrenceRepository repository;

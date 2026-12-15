@@ -3,6 +3,9 @@ package br.com.bymed.logistica.audit;
 import org.springframework.stereotype.Service;
 import java.util.List;
 
+/**
+ * Implementa as regras de negócio relacionadas a `AuditLog`.
+ */
 @Service
 public class AuditLogService {
     private final AuditLogRepository repository;

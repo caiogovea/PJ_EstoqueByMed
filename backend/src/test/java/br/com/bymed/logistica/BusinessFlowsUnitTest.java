@@ -41,6 +41,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
+/**
+ * Verifica o comportamento de `BusinessFlowsUnitTest` e protege os fluxos cobertos por esta suíte.
+ */
 @ExtendWith(MockitoExtension.class)
 class BusinessFlowsUnitTest {
 

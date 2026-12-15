@@ -7,6 +7,9 @@ import jakarta.validation.constraints.NotNull;
 
 import java.math.BigDecimal;
 
+/**
+ * Representa os dados de entrada recebidos para a operação de `ManualEntry`.
+ */
 public record ManualEntryRequest(
     @JsonProperty("item_id") Long itemId,
     String codigo,

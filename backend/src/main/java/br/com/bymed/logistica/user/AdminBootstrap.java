@@ -9,6 +9,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Locale;
 
+/**
+ * Encapsula os dados e o comportamento de `AdminBootstrap` no domínio da aplicação.
+ */
 @Component
 public class AdminBootstrap implements ApplicationRunner {
 

@@ -10,6 +10,9 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import java.util.List;
 
+/**
+ * Configura os componentes e integrações relacionados a `CorsConfig`.
+ */
 @Configuration
 public class CorsConfig {
 

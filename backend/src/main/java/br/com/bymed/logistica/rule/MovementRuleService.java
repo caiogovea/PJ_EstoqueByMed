@@ -11,6 +11,9 @@ import org.springframework.web.server.ResponseStatusException;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Implementa as regras de negócio relacionadas a `MovementRule`.
+ */
 @Service
 public class MovementRuleService {
     private final MovementRuleRepository repository;

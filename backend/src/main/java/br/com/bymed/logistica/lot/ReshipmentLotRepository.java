@@ -9,6 +9,9 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import java.util.List;
 import java.util.Optional;
 
+/**
+ * Define as consultas de persistência do domínio de `ReshipmentLot`.
+ */
 public interface ReshipmentLotRepository extends JpaRepository<ReshipmentLot, Long> {
     Optional<ReshipmentLot> findByBarcode(String barcode);
     List<ReshipmentLot> findByStatusOrderByCreatedAtDesc(String status);

@@ -2,6 +2,9 @@ package br.com.bymed.logistica.user.dto;
 
 import br.com.bymed.logistica.user.UserAccount;
 
+/**
+ * Representa os dados de saída da operação de `User`.
+ */
 public record UserResponse(
     Long id,
     String nome,

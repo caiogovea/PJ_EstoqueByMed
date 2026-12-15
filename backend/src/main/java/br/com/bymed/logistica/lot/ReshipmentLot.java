@@ -6,6 +6,9 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 import java.time.LocalDateTime;
 
+/**
+ * Encapsula os dados e o comportamento de `ReshipmentLot` no domínio da aplicação.
+ */
 @Entity
 @Table(name = "lotes_reenvio")
 public class ReshipmentLot {

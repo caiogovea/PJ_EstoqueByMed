@@ -5,6 +5,9 @@ import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 
+/**
+ * Representa os dados de entrada recebidos para a operação de `TransferCreate`.
+ */
 public record TransferCreateRequest(
         @NotBlank(message = "Informe o setor de destino.") @JsonProperty("setor_destino") String setorDestino,
 

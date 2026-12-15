@@ -10,6 +10,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * Encapsula os dados e o comportamento de `AuditLogger` no domínio da aplicação.
+ */
 @Service
 public class AuditLogger {
 

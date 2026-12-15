@@ -7,6 +7,9 @@ import jakarta.validation.constraints.NotNull;
 
 import java.math.BigDecimal;
 
+/**
+ * Representa os dados de entrada recebidos para a operação de `ReshipmentCreate`.
+ */
 public record ReshipmentCreateRequest(
 
     @NotBlank(message = "Informe o número do pedido.")

@@ -6,6 +6,9 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 
+/**
+ * Representa os dados de entrada recebidos para a operação de `Occurrence`.
+ */
 public record OccurrenceRequest(
     @Size(max = 2048) @JsonProperty("link_ticket") String linkTicket,
     @NotBlank(message = "Informe o número do pedido.") @Size(max = 100) @JsonProperty("pedido_numero") String pedidoNumero,

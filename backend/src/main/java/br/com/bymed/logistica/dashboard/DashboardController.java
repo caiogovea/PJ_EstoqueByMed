@@ -9,17 +9,23 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDate;
 import java.util.Map;
+import br.com.bymed.logistica.dashboard.imports.DashboardSnapshotAnalyticsService;
 
+/**
+ * Expõe os endpoints REST de `Dashboard` e encaminha as operações para os serviços da aplicação.
+ */
 @RestController
 @RequestMapping("/api/v1/dashboard")
 @PreAuthorize("hasAnyRole('ADMINISTRADOR', 'ADMINISTRATIVO', 'GESTOR')")
 public class DashboardController {
     private final DashboardService service;
     private final DashboardAnalyticsService analyticsService;
+    private final DashboardSnapshotAnalyticsService snapshotAnalytics;
 
-    public DashboardController(DashboardService service, DashboardAnalyticsService analyticsService) {
+    public DashboardController(DashboardService service, DashboardAnalyticsService analyticsService, DashboardSnapshotAnalyticsService snapshotAnalytics) {
         this.service = service;
         this.analyticsService = analyticsService;
+        this.snapshotAnalytics = snapshotAnalytics;
     }
 
     @GetMapping
@@ -42,6 +48,6 @@ public class DashboardController {
         @RequestParam(required = false) String uf,
         @RequestParam(required = false) String produto
     ) {
-        return analyticsService.dashboardGeral(de, ate, uf, produto);
+        return snapshotAnalytics.dashboard(de, ate, uf, produto);
     }
 }

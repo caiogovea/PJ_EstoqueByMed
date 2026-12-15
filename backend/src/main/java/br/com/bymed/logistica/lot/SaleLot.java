@@ -6,6 +6,9 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 import java.time.LocalDateTime;
 
+/**
+ * Encapsula os dados e o comportamento de `SaleLot` no domínio da aplicação.
+ */
 @Entity
 @Table(name = "lotes_venda")
 public class SaleLot {

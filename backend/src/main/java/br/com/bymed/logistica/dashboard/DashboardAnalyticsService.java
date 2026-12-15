@@ -27,6 +27,9 @@ import java.time.YearMonth;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
 
+/**
+ * Implementa as regras de negócio relacionadas a `DashboardAnalytics`.
+ */
 @Service
 public class DashboardAnalyticsService {
 
@@ -68,12 +71,153 @@ public class DashboardAnalyticsService {
         List<Product> produtos = productRepository.findByAtivoTrue();
         List<SaleLot> lotesVenda = saleLotRepository.findAll();
 
+        // Registros de movimentação efetivamente ocorridos no período selecionado.
+        List<Movement> movimentosPeriodo =
+            movementRepository.findByCreatedAtGreaterThanEqualAndCreatedAtLessThan(
+                inicioDt, fimDt
+            );
+
+        Set<Long> itemIdsComRegistroPeriodo = new HashSet<>();
+        Set<String> codigosComRegistroPeriodo = new HashSet<>();
+
+        for (Movement movimento : movimentosPeriodo) {
+            if (movimento.itensJson == null || !movimento.itensJson.isArray()) {
+                continue;
+            }
+
+            for (JsonNode linha : movimento.itensJson) {
+                if (linha.hasNonNull("item_id")) {
+                    itemIdsComRegistroPeriodo.add(linha.path("item_id").asLong());
+                }
+
+                String codigo = linha.path("codigo").asText("")
+                    .trim().toUpperCase(Locale.ROOT);
+
+                if (!codigo.isBlank()) {
+                    codigosComRegistroPeriodo.add(codigo);
+                }
+            }
+        }
+
+        // Itens cadastrados ou com movimentação dentro do intervalo.
+        List<Item> itensPeriodo = itens.stream()
+            .filter(item -> {
+                boolean criadoNoPeriodo = item.createdAt != null
+                    && !item.createdAt.isBefore(inicioDt)
+                    && item.createdAt.isBefore(fimDt);
+
+                String codigo = item.codigoInterno != null
+                    ? item.codigoInterno.trim().toUpperCase(Locale.ROOT)
+                    : "";
+
+                return criadoNoPeriodo
+                    || itemIdsComRegistroPeriodo.contains(item.id)
+                    || (!codigo.isBlank() && codigosComRegistroPeriodo.contains(codigo));
+            })
+            .toList();
+
         Map<String, Item> itemPorCodigo = new HashMap<>();
+        Map<Long, BigDecimal> saldoHistoricoPorId = new HashMap<>();
+        Map<String, BigDecimal> saldoHistoricoPorCodigo = new HashMap<>();
         Map<String, BigDecimal> saldoPorCategoria = new LinkedHashMap<>();
+
+        // Parte do saldo atual e desfaz as movimentações posteriores ao período.
         for (Item item : itens) {
-            if (item.codigoInterno != null) itemPorCodigo.put(item.codigoInterno.toUpperCase(Locale.ROOT), item);
-            String cat = item.categoria != null ? item.categoria.getNome() : "SEM CATEGORIA";
-            saldoPorCategoria.merge(cat, nz(item.quantidadeEstoque), BigDecimal::add);
+            if (item.codigoInterno != null) {
+                itemPorCodigo.put(
+                    item.codigoInterno.trim().toUpperCase(Locale.ROOT),
+                    item
+                );
+            }
+            saldoHistoricoPorId.put(item.id, nz(item.quantidadeEstoque));
+        }
+
+        LocalDateTime inicioDiaSeguinte = fim.plusDays(1).atStartOfDay();
+
+        List<Movement> movimentosPosteriores =
+            movementRepository.findByCreatedAtGreaterThanEqual(inicioDiaSeguinte);
+
+        for (Movement movimento : movimentosPosteriores) {
+            if (movimento.itensJson == null || !movimento.itensJson.isArray()) {
+                continue;
+            }
+
+            String tipo = movimento.tipo != null
+                ? movimento.tipo.trim().toLowerCase(Locale.ROOT)
+                : "";
+
+            String classe = movimento.classe != null
+                ? movimento.classe.trim().toLowerCase(Locale.ROOT)
+                : "";
+
+            // Avaria não altera o estoque físico normal.
+            if (classe.contains("avaria")) {
+                continue;
+            }
+
+            boolean entrada = tipo.equals("entrada") || tipo.equals("entrada_nf");
+            boolean saida = tipo.equals("saida");
+            boolean ajuste = tipo.equals("ajuste_inventario");
+            boolean estorno = tipo.equals("estorno");
+
+            if (!entrada && !saida && !ajuste && !estorno) {
+                continue;
+            }
+
+            for (JsonNode linha : movimento.itensJson) {
+                if (!linha.hasNonNull("item_id")) {
+                    continue;
+                }
+
+                long itemId = linha.path("item_id").asLong();
+                BigDecimal quantidade = linha.path("qtd").decimalValue();
+
+                BigDecimal variacao;
+                if (entrada) {
+                    variacao = quantidade;
+                } else if (saida) {
+                    variacao = quantidade.negate();
+                } else {
+                    // Ajustes e estornos guardam a variação com sinal.
+                    variacao = quantidade;
+                }
+
+                saldoHistoricoPorId.computeIfPresent(
+                    itemId,
+                    (id, saldoAtual) -> saldoAtual.subtract(variacao)
+                );
+            }
+        }
+
+        // Consolida os saldos por código usando todos os itens para os vínculos.
+        // As categorias exibidas, porém, consideram somente itens do período.
+        for (Item item : itens) {
+            String codigo = item.codigoInterno != null
+                ? item.codigoInterno.trim().toUpperCase(Locale.ROOT)
+                : "";
+
+            BigDecimal saldoHistorico = saldoHistoricoPorId.getOrDefault(
+                item.id,
+                nz(item.quantidadeEstoque)
+            );
+
+            if (!codigo.isBlank()) {
+                saldoHistoricoPorCodigo.put(codigo, saldoHistorico);
+            }
+
+        }
+
+        for (Item item : itensPeriodo) {
+            BigDecimal saldoHistorico = saldoHistoricoPorId.getOrDefault(
+                item.id,
+                nz(item.quantidadeEstoque)
+            );
+
+            String cat = item.categoria != null
+                ? item.categoria.getNome()
+                : "SEM CATEGORIA";
+
+            saldoPorCategoria.merge(cat, saldoHistorico, BigDecimal::add);
         }
 
         Map<String, BigDecimal> qtdVendidaPeriodo = new HashMap<>();
@@ -90,14 +234,69 @@ public class DashboardAnalyticsService {
                 for (JsonNode linha : linhas) {
                     String sku = linha.path("sku").asText("").trim().toUpperCase(Locale.ROOT);
                     if (sku.isBlank()) continue;
-                    skusComAlgumaVenda.add(sku);
                     if (noPeriodo) {
+                        skusComAlgumaVenda.add(sku);
                         BigDecimal q = linha.path("qtd").decimalValue();
                         BigDecimal v = linha.path("valor").decimalValue();
                         qtdVendidaPeriodo.merge(sku, q, BigDecimal::add);
                         fatPeriodo.merge(sku, v, BigDecimal::add);
                     }
                 }
+            }
+        }
+
+        List<Product> produtosPeriodo = new ArrayList<>();
+
+        for (Product produto : produtos) {
+            String sku = produto.skuEcommerce != null
+                ? produto.skuEcommerce.trim().toUpperCase(Locale.ROOT)
+                : "";
+
+            boolean criadoNoPeriodo = produto.createdAt != null
+                && !produto.createdAt.isBefore(inicioDt)
+                && produto.createdAt.isBefore(fimDt);
+
+            String codigoEstoque = produto.codigoEstoque != null
+                ? produto.codigoEstoque.trim().toUpperCase(Locale.ROOT)
+                : "";
+
+            boolean temMovimentacaoVinculada =
+                !codigoEstoque.isBlank()
+                && codigosComRegistroPeriodo.contains(codigoEstoque);
+
+            if (Boolean.TRUE.equals(produto.composto)
+                && produto.componentesJson != null
+                && produto.componentesJson.isArray()) {
+                for (JsonNode componente : produto.componentesJson) {
+                    String codigoComponente = componente.path("codigo")
+                        .asText(componente.path("codigo_interno").asText(""))
+                        .trim().toUpperCase(Locale.ROOT);
+
+                    if (!codigoComponente.isBlank()
+                        && codigosComRegistroPeriodo.contains(codigoComponente)) {
+                        temMovimentacaoVinculada = true;
+                        break;
+                    }
+                }
+            }
+
+            boolean vendidoNoPeriodo = qtdVendidaPeriodo.containsKey(sku);
+
+            if (criadoNoPeriodo || vendidoNoPeriodo || temMovimentacaoVinculada) {
+                produtosPeriodo.add(produto);
+            }
+        }
+
+        produtos = produtosPeriodo;
+
+        Set<String> codigosItensRepresentados = new HashSet<>();
+        for (Product produto : produtos) {
+            if (!Boolean.TRUE.equals(produto.composto)
+                && produto.codigoEstoque != null
+                && !produto.codigoEstoque.isBlank()) {
+                codigosItensRepresentados.add(
+                    produto.codigoEstoque.trim().toUpperCase(Locale.ROOT)
+                );
             }
         }
 
@@ -109,7 +308,7 @@ public class DashboardAnalyticsService {
 
         for (Product p : produtos) {
             String sku = p.skuEcommerce != null ? p.skuEcommerce.trim().toUpperCase(Locale.ROOT) : "";
-            BigDecimal saldo = calcularSaldoProduto(p, itemPorCodigo);
+            BigDecimal saldo = calcularSaldoProduto(p, saldoHistoricoPorCodigo);
             BigDecimal ideal = calcularIdealProduto(p, itemPorCodigo);
             boolean vinculado = saldo != null;
             BigDecimal saldoEfetivo = saldo != null ? saldo : BigDecimal.ZERO;
@@ -164,6 +363,51 @@ public class DashboardAnalyticsService {
             tabelaProdutos.add(row);
         }
 
+        // Inclui os itens ativos do estoque que ainda não aparecem
+        // vinculados a um produto simples na matriz byMED.
+        for (Item item : itensPeriodo) {
+            String codigo = item.codigoInterno != null
+                ? item.codigoInterno.trim().toUpperCase(Locale.ROOT)
+                : "";
+
+            if (!codigo.isBlank() && codigosItensRepresentados.contains(codigo)) {
+                continue;
+            }
+
+            BigDecimal saldoItem = saldoHistoricoPorId.getOrDefault(
+                item.id,
+                nz(item.quantidadeEstoque)
+            );
+            BigDecimal idealItem = nz(item.estoqueMinimo);
+
+            String statusItem = idealItem.compareTo(BigDecimal.ZERO) > 0
+                && saldoItem.compareTo(idealItem) < 0
+                ? "Risco de ruptura"
+                : "Sem histórico de venda";
+
+            if ("Risco de ruptura".equals(statusItem)) {
+                riscoRuptura++;
+            } else {
+                semHistoricoOuMov++;
+                semMov++;
+            }
+
+            contagemStatus.merge(statusItem, 1L, Long::sum);
+
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("id", "item-" + item.id);
+            row.put("sku", codigo);
+            row.put("nome", item.nome);
+            row.put("composto", false);
+            row.put("componentesCount", 0);
+            row.put("coberturaDias", null);
+            row.put("ideal", idealItem);
+            row.put("status", statusItem);
+            row.put("saldo", saldoItem);
+            row.put("previsaoRuptura", null);
+            tabelaProdutos.add(row);
+        }
+
         coberturasCalculaveis.sort(Comparator.naturalOrder());
         BigDecimal coberturaMediana = BigDecimal.ZERO;
         if (!coberturasCalculaveis.isEmpty()) {
@@ -185,7 +429,7 @@ public class DashboardAnalyticsService {
 
         Map<String, Object> resp = new LinkedHashMap<>();
         resp.put("periodo", Map.of("de", inicio, "ate", fim, "dias", diasPeriodo));
-        resp.put("totalProdutos", produtos.size());
+        resp.put("totalProdutos", tabelaProdutos.size());
         resp.put("riscoRuptura", riscoRuptura);
         resp.put("coberturaMediana", coberturaMediana);
         resp.put("semHistoricoOuMov", semHistoricoOuMov);
@@ -446,24 +690,54 @@ public class DashboardAnalyticsService {
         return Map.of("periodo", Map.of("de", inicio, "ate", fim), "vendas", vendasSec, "ocorrencias", ocorrSec, "operacional", operSec);
     }
 
-    private BigDecimal calcularSaldoProduto(Product p, Map<String, Item> itemPorCodigo) {
+    private BigDecimal calcularSaldoProduto(
+        Product p,
+        Map<String, BigDecimal> saldoPorCodigo
+    ) {
         if (Boolean.TRUE.equals(p.composto)) {
-            if (p.componentesJson == null || !p.componentesJson.isArray() || p.componentesJson.isEmpty()) return null;
-            BigDecimal minKits = null;
-            for (JsonNode c : p.componentesJson) {
-                String cod = c.path("codigo").asText(c.path("codigo_interno").asText("")).trim().toUpperCase(Locale.ROOT);
-                Item it = itemPorCodigo.get(cod);
-                if (it == null) return null;
-                BigDecimal qComp = c.hasNonNull("qtd") && c.path("qtd").decimalValue().compareTo(BigDecimal.ZERO) > 0
-                    ? c.path("qtd").decimalValue() : BigDecimal.ONE;
-                BigDecimal kits = nz(it.quantidadeEstoque).divide(qComp, 0, RoundingMode.FLOOR);
-                minKits = (minKits == null || kits.compareTo(minKits) < 0) ? kits : minKits;
+            if (p.componentesJson == null
+                || !p.componentesJson.isArray()
+                || p.componentesJson.isEmpty()) {
+                return null;
             }
+
+            BigDecimal minKits = null;
+
+            for (JsonNode c : p.componentesJson) {
+                String cod = c.path("codigo")
+                    .asText(c.path("codigo_interno").asText(""))
+                    .trim()
+                    .toUpperCase(Locale.ROOT);
+
+                BigDecimal saldoComponente = saldoPorCodigo.get(cod);
+                if (saldoComponente == null) {
+                    return null;
+                }
+
+                BigDecimal qComp = c.hasNonNull("qtd")
+                    && c.path("qtd").decimalValue().compareTo(BigDecimal.ZERO) > 0
+                    ? c.path("qtd").decimalValue()
+                    : BigDecimal.ONE;
+
+                BigDecimal kits = saldoComponente.divide(
+                    qComp,
+                    0,
+                    RoundingMode.FLOOR
+                );
+
+                minKits = minKits == null || kits.compareTo(minKits) < 0
+                    ? kits
+                    : minKits;
+            }
+
             return minKits;
         }
-        String cod = p.codigoEstoque != null ? p.codigoEstoque.trim().toUpperCase(Locale.ROOT) : "";
-        Item it = itemPorCodigo.get(cod);
-        return it != null ? nz(it.quantidadeEstoque) : null;
+
+        String cod = p.codigoEstoque != null
+            ? p.codigoEstoque.trim().toUpperCase(Locale.ROOT)
+            : "";
+
+        return saldoPorCodigo.get(cod);
     }
 
     private BigDecimal calcularIdealProduto(Product p, Map<String, Item> itemPorCodigo) {

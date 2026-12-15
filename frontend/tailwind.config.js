@@ -1,6 +1,23 @@
 /** @type {import('tailwindcss').Config} */
 export default {
   content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
-  theme: { extend: { colors: { med: { bg: '#0b0c0b', panel: '#141513', accent: '#e8ea19' } } } },
+  theme: {
+    extend: {
+      colors: {
+        med: {
+          bg: 'var(--color-warm-paper)',
+          panel: 'var(--color-neutral-surface)',
+          primary: 'var(--color-primary)',
+          text: 'var(--color-neutral-text)',
+          muted: 'var(--color-neutral-muted)',
+          border: 'var(--color-neutral-border)',
+          accent: 'var(--color-brand-yellow)',
+          success: 'var(--color-success)',
+          warning: 'var(--color-warning)',
+          danger: 'var(--color-danger)',
+        },
+      },
+    },
+  },
   plugins: [],
 };

@@ -2,6 +2,9 @@ package br.com.bymed.logistica.user.dto;
 
 import jakarta.validation.constraints.Size;
 
+/**
+ * Representa os dados de entrada recebidos para a operação de `UpdateUser`.
+ */
 public record UpdateUserRequest(
     @Size(max = 160) String nome,
     @Size(max = 10) String iniciais,

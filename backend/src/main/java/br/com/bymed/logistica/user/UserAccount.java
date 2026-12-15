@@ -3,6 +3,9 @@ package br.com.bymed.logistica.user;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 
+/**
+ * Encapsula os dados e o comportamento de `UserAccount` no domínio da aplicação.
+ */
 @Entity
 @Table(name = "usuarios", uniqueConstraints = {
     @UniqueConstraint(name = "uk_usuarios_email", columnNames = "email")

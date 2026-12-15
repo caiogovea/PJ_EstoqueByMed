@@ -34,6 +34,9 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
+/**
+ * Configura os componentes e integrações relacionados a `SecurityConfig`.
+ */
 @Configuration
 @EnableMethodSecurity
 public class SecurityConfig {
@@ -123,6 +126,9 @@ public class SecurityConfig {
         return new HttpSessionSecurityContextRepository();
     }
 
+    /**
+     * Encapsula os dados e o comportamento de `CsrfCookieFilter` no domínio da aplicação.
+     */
     private static final class CsrfCookieFilter extends OncePerRequestFilter {
         @Override
         protected void doFilterInternal(

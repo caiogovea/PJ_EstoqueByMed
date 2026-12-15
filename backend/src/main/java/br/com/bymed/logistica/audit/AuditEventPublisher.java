@@ -3,6 +3,9 @@ package br.com.bymed.logistica.audit;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 
+/**
+ * Encapsula os dados e o comportamento de `AuditEventPublisher` no domínio da aplicação.
+ */
 @Component
 public class AuditEventPublisher {
 

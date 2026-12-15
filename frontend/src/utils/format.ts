@@ -12,5 +12,12 @@ export const statusTone = (status = '') => {
   if (/rejeit|cr[ií]tico|risco|sa[ií]da|cancel|inativo|aberta/.test(value)) return 'danger';
   return 'muted';
 };
-export function humanize(value?: string) { return (value || '—').replaceAll('_', ' ').toLowerCase().replace(/\b\p{L}/gu, (letter) => letter.toUpperCase()); }
+export function humanize(value?: string) {
+  return (value || '—')
+    .replace(/_/g, ' ')
+    .toLocaleLowerCase('pt-BR')
+    .replace(/(^|[^\p{L}\p{N}])(\p{L})/gu, (_, separator, letter) =>
+      separator + letter.toLocaleUpperCase('pt-BR')
+    );
+}
 export function errorMessage(error: unknown) { return error instanceof Error ? error.message : 'Ocorreu um erro inesperado.'; }
