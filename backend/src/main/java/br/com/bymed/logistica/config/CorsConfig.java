@@ -9,12 +9,15 @@ import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import java.util.List;
+import java.util.LinkedHashSet;
+import java.util.Set;
 
 /**
  * Configura os componentes e integrações relacionados a `CorsConfig`.
  */
 @Configuration
 public class CorsConfig {
+    private static final String PRODUCTION_FRONTEND_ORIGIN = "https://pjestoquebymed.vercel.app";
 
     @Value("${app.frontend-url}")
     private String frontendUrl;
@@ -23,10 +26,13 @@ public class CorsConfig {
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
         String normalizedFrontendUrl = frontendUrl.trim().replaceAll("/+$", "");
+        Set<String> allowedOrigins = new LinkedHashSet<>();
+        allowedOrigins.add(PRODUCTION_FRONTEND_ORIGIN);
+        if (!isLoopbackOrigin(normalizedFrontendUrl)) {
+            allowedOrigins.add(normalizedFrontendUrl);
+        }
 
-        configuration.setAllowedOrigins(List.of(
-            normalizedFrontendUrl
-        ));
+        configuration.setAllowedOrigins(List.copyOf(allowedOrigins));
 
         configuration.setAllowedMethods(List.of(
             "GET", "POST", "PUT", "PATCH",
@@ -50,5 +56,9 @@ public class CorsConfig {
         source.registerCorsConfiguration("/**", configuration);
 
         return source;
+    }
+
+    private boolean isLoopbackOrigin(String origin) {
+        return origin.matches("^https?://(localhost|127\\.0\\.0\\.1|\\[::1\\])(:\\d+)?$");
     }
 }
