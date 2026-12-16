@@ -15,9 +15,6 @@ const baseURL = import.meta.env.VITE_API_URL || '';
 export const api = axios.create({
   baseURL,
   withCredentials: true,
-  headers: {
-    'Content-Type': 'application/json',
-  },
 });
 
 let csrfToken: string | null = null;
